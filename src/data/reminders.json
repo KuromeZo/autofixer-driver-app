@@ -1,0 +1,74 @@
+[
+  {
+    "id": "licence",
+    "category": "documents",
+    "title": "Driving licence",
+    "note": "Category B",
+    "dueDate": "2033-05-20"
+  },
+  {
+    "id": "inspection",
+    "category": "documents",
+    "title": "Technical inspection",
+    "note": "Annual roadworthiness test",
+    "dueDate": "2026-12-29"
+  },
+  {
+    "id": "oc-insurance",
+    "category": "documents",
+    "title": "OC insurance",
+    "note": "Third-party liability, required by law",
+    "dueDate": "2026-12-08"
+  },
+  {
+    "id": "oil",
+    "category": "service",
+    "title": "Oil change",
+    "note": "Oil and filter, every 15,000 km or 1 year",
+    "dueDate": "2027-04-10",
+    "dueKm": 119000
+  },
+  {
+    "id": "annual-service",
+    "category": "service",
+    "title": "Annual service",
+    "note": "Inspection at the service centre",
+    "dueDate": "2027-03-02",
+    "dueKm": 128400
+  },
+  {
+    "id": "brake-fluid",
+    "category": "service",
+    "title": "Brake fluid",
+    "note": "Replace every 2 years",
+    "dueDate": "2026-11-20"
+  },
+  {
+    "id": "brake-pads",
+    "category": "parts",
+    "title": "Brake pads",
+    "note": "Front axle",
+    "wearPercent": 78
+  },
+  {
+    "id": "wipers",
+    "category": "parts",
+    "title": "Wiper blades",
+    "note": "Front, streaking in rain",
+    "wearPercent": 92
+  },
+  {
+    "id": "battery",
+    "category": "parts",
+    "title": "Battery",
+    "note": "12V, 60Ah",
+    "wearPercent": 35
+  },
+  {
+    "id": "tyres",
+    "category": "parts",
+    "title": "Winter tyres",
+    "note": "Tread depth",
+    "wearPercent": 72
+  }
+]

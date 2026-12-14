@@ -1,0 +1,52 @@
+[
+  {
+    "id": "tyre-pressure",
+    "title": "Check tyre pressure monthly",
+    "text": "Cold weather lowers tyre pressure. Check it on cold tyres once a month. The correct values are on the sticker inside the fuel filler flap."
+  },
+  {
+    "id": "battery-winter",
+    "title": "Winter is hard on batteries",
+    "text": "A battery that starts the engine slowly in the morning is a warning sign. Have it tested before the first frost, not after it leaves you stranded."
+  },
+  {
+    "id": "brake-fluid",
+    "title": "Brake fluid absorbs water",
+    "text": "Brake fluid takes in moisture over time, which lowers its boiling point. That's why it's changed by time, not by mileage, usually every 2 years."
+  },
+  {
+    "id": "oil-spec",
+    "title": "Use the right oil spec",
+    "text": "Modern turbo petrol engines need oil that meets the manufacturer's approval. The spec is in your service book. Matching it matters more than the brand."
+  },
+  {
+    "id": "wipers",
+    "title": "Wipers wear out silently",
+    "text": "Streaks and squeaking mean the rubber has hardened. Blades are cheap and usually last about a year, so replace them before winter."
+  },
+  {
+    "id": "pads-noise",
+    "title": "Listen to your brakes",
+    "text": "A high-pitched squeal when braking often comes from the wear indicator on the pads. Replace pads early to avoid damaging the discs."
+  },
+  {
+    "id": "winter-tyres",
+    "title": "Tread depth matters in snow",
+    "text": "The legal minimum is 1.6 mm, but winter tyres lose much of their grip below about 4 mm. Measure all four, since the front ones usually wear faster."
+  },
+  {
+    "id": "warm-up",
+    "title": "Don't idle to warm up",
+    "text": "The engine warms up faster when driving gently than when idling. Avoid high revs for the first few kilometres until the oil reaches temperature."
+  },
+  {
+    "id": "coolant",
+    "title": "Check coolant before frost",
+    "text": "Coolant protects the engine from freezing as well as overheating. Check the level when the engine is cold, between the MIN and MAX marks."
+  },
+  {
+    "id": "parts-early",
+    "title": "Order parts before the visit",
+    "text": "Ordering parts before you book the service means no waiting at the garage, and you can compare prices first."
+  }
+]

@@ -1,0 +1,11 @@
+{
+  "currency": "PLN",
+  "months": [
+    { "month": "2026-07", "amount": 180 },
+    { "month": "2026-08", "amount": 1240 },
+    { "month": "2026-09", "amount": 95 },
+    { "month": "2026-10", "amount": 410 },
+    { "month": "2026-11", "amount": 860 },
+    { "month": "2026-12", "amount": 320 }
+  ]
+}

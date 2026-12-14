@@ -1,0 +1,5 @@
+[
+  { "id": "documents", "label": "Documents" },
+  { "id": "service", "label": "Service" },
+  { "id": "parts", "label": "Parts" }
+]

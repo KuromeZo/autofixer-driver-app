@@ -1,11 +1,19 @@
 import type { CostHistory } from '../types';
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTHS = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
 
 /** "2026-08" -> "Aug" */
 export function monthLabel(month: string): string {
-  const index = Number(month.slice(5, 7)) - 1;
-  return MONTHS[index] ?? month;
+  return MONTHS[Number(month.slice(5, 7)) - 1]?.slice(0, 3) ?? month;
+}
+
+/** "2026-08" -> "August 2026" */
+export function monthLongLabel(month: string): string {
+  const name = MONTHS[Number(month.slice(5, 7)) - 1];
+  return name ? `${name} ${month.slice(0, 4)}` : month;
 }
 
 export interface CostSummary {

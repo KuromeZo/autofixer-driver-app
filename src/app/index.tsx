@@ -1,23 +1,30 @@
 import { useEffect, useRef } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, FadeOut, FadeOutRight, LinearTransition } from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ActivityRings } from '@/components/ActivityRings';
 import { AllSet } from '@/components/AllSet';
+import { AskMechanicButton } from '@/components/AskMechanicButton';
 import { Header } from '@/components/Header';
+import { MechanicSheet, type MechanicSheetHandle } from '@/components/MechanicSheet';
 import { ReminderCard } from '@/components/ReminderCard';
 import { vehicle } from '@/data';
 import { useReminders } from '@/hooks/useReminders';
 import { useTheme } from '@/theme';
 import { haptics } from '@/utils/haptics';
 
+/** Room under the list so the floating button never covers the last card. */
+const BUTTON_CLEARANCE = 96;
+
 /** Cards slide into their new place when one is removed or snoozed. */
 const cardLayout = LinearTransition.springify().dampingRatio(0.85);
 
 export default function HomeScreen() {
   const { colors, font, spacing } = useTheme();
+  const insets = useSafeAreaInsets();
   const { items, rings, allSet, done, snooze, reset } = useReminders();
+  const mechanicSheet = useRef<MechanicSheetHandle>(null);
   const overdueCount = items.filter((item) => item.status === 'overdue' && !item.snoozed).length;
 
   // Celebrate only the moment the last ring closes, not on mount.
@@ -34,7 +41,7 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]} edges={['top', 'left', 'right']}>
-      <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl * 3 }}>
+      <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: insets.bottom + BUTTON_CLEARANCE }}>
         <Animated.View entering={FadeIn.duration(400)}>
           <Header vehicle={vehicle} />
         </Animated.View>
@@ -66,6 +73,9 @@ export default function HomeScreen() {
           </View>
         )}
       </ScrollView>
+
+      <AskMechanicButton onPress={() => mechanicSheet.current?.open()} />
+      <MechanicSheet ref={mechanicSheet} />
     </SafeAreaView>
   );
 }

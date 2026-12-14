@@ -1,3 +1,6 @@
+// Must run before anything logs: hides known third-party dev warnings.
+import '@/utils/knownWarnings';
+
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';

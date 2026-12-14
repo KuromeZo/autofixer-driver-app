@@ -39,7 +39,7 @@ const shared = {
     title: { fontSize: 26, fontWeight: '700' },
     heading: { fontSize: 18, fontWeight: '700' },
     subheading: { fontSize: 16, fontWeight: '600' },
-    number: { fontSize: 26, fontWeight: '700', fontVariant: ['tabular-nums'] },
+    number: { fontSize: 26, fontWeight: '700' },
     body: { fontSize: 15, fontWeight: '400' },
     label: { fontSize: 13, fontWeight: '600' },
     caption: { fontSize: 12, fontWeight: '500' },

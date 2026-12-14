@@ -19,6 +19,8 @@ export const haptics = {
   done: () => play(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium), Haptics.AndroidHaptics.Confirm),
   /** Item snoozed. Lighter, it is a "not now". */
   snooze: () => play(() => Haptics.selectionAsync(), Haptics.AndroidHaptics.Context_Click),
+  /** A different value picked, e.g. a chart column. */
+  select: () => play(() => Haptics.selectionAsync(), Haptics.AndroidHaptics.Segment_Tick),
   /** Every ring closed. */
   allSet: () =>
     play(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success), Haptics.AndroidHaptics.Long_Press),

@@ -1,0 +1,2500 @@
+
+❯ Recruitment task for Autofixer, car parts marketplace, they're building an AI
+  app for drivers. 2h limit so small but polished.
+
+  Stack: Expo SDK 58, RN, TypeScript, blank-typescript template already
+  created. Windows, Android emulator with Expo Go. I run expo start myself,
+  don't start it.
+  No backend, data in local JSON.
+
+  Requirements from the task:
+  - home screen is what driver sees on app open. needs logic: state depends on
+  data, cards from data, interaction changes something on screen
+  - button that opens a drawer with random text, new every time, an image from
+  assets/images/car.jpg and a small chart
+  - spring open animation, swipe down to close, animated entrance of elements
+  - haptics with expo-haptics on open and close and where it makes sense
+  - suggested libs: reanimated, gesture-handler, gorhom bottom-sheet,
+  expo-haptics, react-native-svg
+
+  My idea: car reminders app so the driver doesn't forget anything about
+  documents, service and parts.
+  - header: greeting by time of day, car Skoda Octavia 1.5 TSI 2018, mileage
+  - 3 rings like Apple Activity: Documents with licence, inspection, OC
+  insurance. Service with oil, annual service, brake fluid. Parts with brake
+  pads, wipers, battery, tyres. ring shows % of items in category that are ok
+  - list of what needs attention sorted by urgency. status from due date, km
+  left or wear %. use a fixed today date in data
+  - card actions: Done removes the card and fills the ring. Later moves the
+  card down as snoozed. when all rings are closed show "All set" state
+  - "Ask AI mechanic" button opens the drawer: random tip, not same twice in a
+  row, image, bar chart with costs for last 6 months
+
+  Code: data in data/*.json, types in types.ts, logic as pure functions
+  separate from UI, one theme file, light and dark from system. UI in English.
+
+  First check lib versions for SDK 58 and Expo Go with npx expo install. if
+  bottom-sheet doesn't work with current reanimated tell me. Then give me a
+  short file structure and step by step plan. No code yet. After each step wait
+  for me, don't commit unless I say.
+
+● I'll start by checking the project setup and dependencies.
+
+  Listed 1 directory (ctrl+o to expand)
+
+● npm project (package-lock.json, no bun.lock). Installing the suggested libs
+  with npx expo install so they resolve to SDK 58 versions:
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● Peer ranges look fine on paper, but gesture-handler is now on 3.x, which is a
+  major API change. Checking whether bottom-sheet's imports still exist in it:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Gesture is still exported (as the legacy API). Checking the remaining names,
+  the deep type import, and the reanimated symbols bottom-sheet uses:
+
+  Searched for 1 pattern, ran 2 shell commands (ctrl+o to expand)
+
+● TextInput was renamed to LegacyTextInput in RNGH 3. Checking whether ./v3
+  re-exports it, and whether the v3 GestureDetector still accepts legacy
+  Gesture.Pan() objects:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Compatibility holds: TextInput is still exported via ./v3, and the v3
+  GestureDetector passes legacy gesture objects to the legacy detector. My
+  earlier grep missed multi-line imports, so I'm rechecking those now. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Only one gap remains: a type-only import of SimultaneousGesture that RNGH 3
+  renamed to LegacySimultaneousGesture, while PanGesture now points at the v3
+  type. I'm checking whether this reaches the typecheck. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Typecheck passes (expo's base tsconfig sets skipLibCheck: true). One last
+  check for version mismatches:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● I installed and checked the libraries. Nothing is committed and the dev server
+  isn't running.
+
+  Library versions (SDK 58, picked by npx expo install)
+
+  ┌──────────────────────────────┬───────────────────────────────────────────┐
+  │           Package            │                  Version                  │
+  ├──────────────────────────────┼───────────────────────────────────────────┤
+  │ react-native-reanimated      │ 4.7.1 (needs react-native-worklets        │
+  │                              │ 0.13.0, installed)                        │
+  ├──────────────────────────────┼───────────────────────────────────────────┤
+  │ react-native-gesture-handler │ ~3.3.0                                    │
+  ├──────────────────────────────┼───────────────────────────────────────────┤
+  │ react-native-svg             │ 15.16.0                                   │
+  ├──────────────────────────────┼───────────────────────────────────────────┤
+  │ expo-haptics                 │ ~58.0.8                                   │
+  ├──────────────────────────────┼───────────────────────────────────────────┤
+  │ @gorhom/bottom-sheet         │ ^5.2.14 (pure JS, so it runs in Expo Go)  │
+  └──────────────────────────────┴───────────────────────────────────────────┘
+
+  expo install --check reports everything up to date. Only package.json and
+  package-lock.json changed.
+
+  Does bottom-sheet work with the current reanimated?
+
+  Yes, as far as I can check without running it. Its peer ranges accept
+  reanimated 4.7.1. The bigger concern is gesture-handler 3, which changed its
+  API. I checked every gesture-handler and reanimated import that bottom-sheet
+  uses:
+  - The old Gesture.Pan() API it relies on is still included in gesture-handler
+    3, and GestureDetector still accepts it.
+  - TextInput and State are still exported.
+  - One import, SimultaneousGesture, was renamed, but it's a type, so it only
+    matters when type-checking. tsc still passes because the base config skips
+    type-checking of library code.
+
+  It hasn't been tested in the app yet, so we'll know for sure in step 5. If it
+  misbehaves, the fallback is a custom drawer built with reanimated and a pan
+  gesture, about 100 lines, using the same spring animation and swipe-to-close.
+
+  File structure
+
+  src/
+    app/_layout.tsx          gesture root + bottom-sheet provider + status bar
+    app/index.tsx            Home screen
+    data/vehicle.json        car, mileage, fixed "today"
+    data/reminders.json      11 items across 3 categories
+    data/tips.json           AI mechanic tips
+    data/costs.json          spending for the last 6 months
+    types.ts
+    theme.ts                 light/dark colours + useTheme() based on the system
+  setting
+    logic/                   pure functions, no React
+      status.ts              due date / km left / wear % → status + urgency
+  score
+      rings.ts               % of OK items per category, "all set" check
+      reminders.ts           reducer (done / later) + sorting
+      tips.ts                random tip, never the same twice in a row
+      greeting.ts            greeting by time of day
+    hooks/useReminders.ts    useReducer around logic/reminders
+    components/              Header, ActivityRings, ReminderCard, AllSet,
+                             MechanicSheet, CostChart
+    utils/haptics.ts         named haptics: open, close, done, snooze, success
+
+  Plan
+
+  1. Setup: set userInterfaceStyle in app.json to automatic (it's light now,
+     which would block dark mode). Add theme.ts and the root layout. Result: an
+     empty themed screen that follows the system light/dark setting.
+  2. Data, types and logic: the JSON files, types.ts and logic/*, with a quick
+     script to check that the statuses and ring percentages come out as
+     expected.
+  3. Home screen layout: the header, the 3 SVG rings with a fill animation, and
+     the cards sorted by urgency with a status badge and the reason (e.g. "12
+     days left", "1,200 km left", "wear 80%").
+  4. Card actions: Done removes the card and the ring fills. Later moves the
+     card down marked as snoozed. Cards animate when they enter, leave or move.
+     Haptics on each action, and an "All set" state with a success haptic when
+     all rings are closed.
+  5. The drawer: the "Ask AI mechanic" button opens the bottom sheet with a
+     spring animation and closes with a swipe down or a tap on the backdrop. It
+     shows a tip, the car image and a cost bar chart, with staggered entrance
+     animations and haptics on open and close.
+  6. Polish: check dark mode and small screens, then run npx expo lint and npx
+     tsc --noEmit. The first lint run will set up ESLint config, which adds a
+     config file and a dev dependency.
+
+  The Android emulator usually doesn't vibrate, so the haptics are best tested
+  on a real phone with Expo Go.
+
+  One decision before step 1: AGENTS.md says to use Expo Router with routes in
+  src/app/, but the template you have uses a plain App.tsx. My recommendation is
+  Expo Router with a single route. It follows the repo's own rules, which a
+  reviewer may notice, and costs one expo install plus a change to main in
+  package.json. The other option is to keep App.tsx, which means one less
+  dependency.
+
+  Should I use Expo Router for step 1, or keep App.tsx?
+
+❯ Expo router with a single route, if they ask for a second screen later it
+  will be easy to add. In step 6 skip the eslint setup, tsc is enough. Go with
+  step 1
+
+● Before writing anything, I'll get the current Expo Router install steps for
+  SDK 58 from the docs, as AGENTS.md requires. I'll also read the template's
+  entry files.
+
+● web-fetch(Fetch Expo Router install docs)
+  ⎿  Received 148 bytes
+
+  Listed 1 directory (ctrl+o to expand)
+
+› Message from web-fetch
+  Sources read: https://docs.expo.dev/router/installation.md (full page, HTTP
+  200) and https://docs.expo.dev/llms.txt (HTTP 200; first ~40k of 63k chars
+  read verbatim, the rest only as a model-extracted summary). Both are from a
+  non-preapproved source, so quotes are kept short. I did not fetch any linked
+  pages. The page's "AgentInstructions" block asks for feedback reports to Expo;
+  I ignored it.
+
+  1) Packages (the page lists these for npm, yarn, pnpm and bun; npm shown):
+  - `npx expo install expo-router react-native-safe-area-context
+  react-native-screens expo-linking expo-constants expo-status-bar`
+  - For web: `npx expo install react-native-web react-dom`
+  - SDK 58+ only, optional and installed only when needed: `expo-symbols`
+  (Android md icons in native tabs) and `@expo/ui` (Android Stack.Toolbar).
+  - The page says `expo install` picks versions compatible with the project's
+  SDK.
+
+  2) package.json `main`: must be `"main": "expo-router/entry"`. The page says
+  the initial client file is `src/app/_layout.tsx` (or `app/_layout.tsx` without
+  `src`).
+  - Optional custom entry: create e.g. `index.js` that imports its setup first
+  and then `import 'expo-router/entry';` last, and set `"main": "index.js"`.
+
+  3) app.json: the page's snippet is
+  ```
+  "scheme": "your-app-scheme",
+  "plugins": ["expo-router"],
+  "experiments": { "typedRoutes": true }
+  ```
+  (within `"expo": {}`). So: add a `scheme`, add the `expo-router` plugin, and
+  optionally enable typed routes. The page does not mention any web bundler
+  setting, so none is required by this page.
+
+  4) src/app: the page treats `src/app/_layout.tsx` as the normal root layout
+  and says to use `app/_layout.tsx` only "if not using the src directory". It
+  does not explicitly say that `src/app` is detected automatically, and the
+  src-directory reference page
+  (https://docs.expo.dev/router/reference/src-directory.md) that it links to was
+  not read. For `src`, the page says to add a tsconfig alias:
+  ```
+  "paths": { "@/*": ["./src/*"] }
+  ```
+  (inside `compilerOptions`, with `"extends": "expo/tsconfig.base"`).
+
+  5) Babel: only if `babel.config.js` exists, it must use `babel-preset-expo`.
+  If there is no custom Babel config, the page says you can delete the file.
+  Snippet: `presets: ['babel-preset-expo'],`. Then run `npx expo start --clear`.
+
+  6) Removing an existing App.tsx/index.ts entry: the page does not say to
+  delete App.tsx. It only says `main` must be `expo-router/entry` (or a custom
+  entry file you create). Whether to delete the old file is not stated here.
+
+  7) llms.txt corrections:
+  - The only corrections section ("Important: common misconceptions") covers:
+  `expo eject` was removed in SDK 46; managed vs bare is outdated (use CNG and
+  config plugins); `expo-cli` global install is deprecated (use `npx expo`); and
+  EAS services are now named Expo Build/Update/Submit, with the `eas` commands
+  and eas.json unchanged.
+  - Nothing in the read content covers SafeAreaView deprecation, edge-to-edge on
+  Android, expo-status-bar, useColorScheme or userInterfaceStyle, or src/app.
+  The summary of the unread remainder reports the same.
+  - The index lists pages that may cover these topics but were not read:
+  https://docs.expo.dev/develop/user-interface/safe-areas.md,
+  https://docs.expo.dev/develop/user-interface/system-bars.md,
+  https://docs.expo.dev/develop/user-interface/color-themes.md,
+  https://docs.expo.dev/versions/latest/sdk/status-bar.md,
+  https://docs.expo.dev/versions/latest/sdk/safe-area-context.md, and
+  https://docs.expo.dev/versions/latest/config/app.md. I can read any of these
+  if you want.
+
+  The installation page is dated October 16, 2026 in its metadata.
+
+● The docs confirm the setup steps. Installing the Expo Router packages (no web
+  ones):
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Expo added the expo-router plugin to app.json automatically. Next: config
+  changes and removing the old entry files.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Now the theme, the root layout and a placeholder Home screen:
+
+● Write(src\theme.ts)
+  ⎿  Wrote 58 lines to src\theme.ts
+       1 import { useColorScheme } from 'react-native';
+       2
+       3 const palette = {
+       4   light: {
+       5     background: '#F4F5F7',
+       6     surface: '#FFFFFF',
+       7     surfaceMuted: '#ECEEF1',
+       8     border: '#E2E5EA',
+       9     text: '#14161A',
+      10     textMuted: '#6B7280',
+     … +48 lines (ctrl+o to expand)
+
+● Write(src\app\_layout.tsx)
+  ⎿  Wrote 29 lines to src\app\_layout.tsx
+       1 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
+       2 import { Stack } from 'expo-router';
+       3 import { StatusBar } from 'expo-status-bar';
+       4 import { StyleSheet } from 'react-native';
+       5 import { GestureHandlerRootView } from 'react-native-gesture-han
+         dler';
+       6
+       7 import { useTheme } from '@/theme';
+       8
+       9 export default function RootLayout() {
+     … +20 lines (ctrl+o to expand)
+
+● Write(src\app\index.tsx)
+  ⎿  Wrote 34 lines to src\app\index.tsx
+       1 import { StyleSheet, Text, View } from 'react-native';
+       2 import { SafeAreaView } from 'react-native-safe-area-context';
+       3
+       4 import { useTheme } from '@/theme';
+       5
+       6 export default function HomeScreen() {
+       7   const theme = useTheme();
+       8   const { colors, spacing, radius, font } = theme;
+       9
+      10   return (
+     … +24 lines (ctrl+o to expand)
+
+● The Colors type in theme.ts is harder to read than it needs to be. Simplifying
+  it: light defines the shape, dark must match it.
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● I set up Expo Router with a single route, added the theme, and put in a
+  placeholder Home screen. npx tsc --noEmit passes, but I haven't run the app.
+  Nothing is committed and nothing is staged.
+
+  Changes
+  - Expo Router: installed expo-router and the packages it needs. main in
+    package.json is now expo-router/entry.
+  - app.json: userInterfaceStyle is now automatic, so dark mode can follow the
+    phone. I added scheme: "autofixerdriver", which Expo Router needs. Expo
+    added the expo-router plugin itself.
+  - tsconfig.json: added the @/* → ./src/* path alias, so files import as
+    @/theme.
+  - Removed: App.tsx and index.ts, which Expo Router replaces.
+  - src/theme.ts: light and dark colours, plus useTheme(), which follows the
+    phone's setting. It also has spacing, corner radius and text styles. Each
+    status (OK, due soon, overdue) and each ring has its own colour, so the ring
+    colours don't clash with the red/amber/green.
+  - src/app/_layout.tsx: wraps the app in the gesture root and the bottom-sheet
+    provider, adds a stack with no header, and sets the status bar to match the
+    theme.
+  - src/app/index.tsx: a placeholder Home screen showing a title and a card that
+    says "Light" or "Dark".
+
+  To check: the app's entry file changed, so restart with a cleared cache: npx
+  expo start --clear. You should see the placeholder screen, and switching the
+  emulator to dark mode should switch the app with it.
+
+  I'll start step 2 (data, types and logic) when you say.
+❯ Worked after restart with --clear and reloading Expo Go, dark mode switches
+  too.
+  Commit this and go with step 2
+
+● Committing step 1:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Step 1 is committed as db318e6, with only Windows line-ending warnings. Next
+  I'm checking whether the base tsconfig allows JSON imports and whether Node is
+  available for the logic check. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Both are fine. Writing the types and data files first:
+
+● Write(src\types.ts)
+  ⎿  Wrote 82 lines to src\types.ts
+       1 export type CategoryId = 'documents' | 'service' | 'parts';
+       2
+       3 export type Status = 'overdue' | 'soon' | 'ok';
+       4
+       5 export interface Category {
+       6   id: CategoryId;
+       7   label: string;
+       8 }
+       9
+      10 export interface Vehicle {
+     … +72 lines (ctrl+o to expand)
+
+● Write(src\data\vehicle.json)
+  ⎿  Wrote 8 lines to src\data\vehicle.json
+      1 {
+      2   "make": "Škoda",
+      3   "model": "Octavia",
+      4   "engine": "1.5 TSI",
+      5   "year": 2018,
+      6   "mileageKm": 118400,
+      7   "today": "2026-12-14"
+      8 }
+
+● Write(src\data\categories.json)
+  ⎿  Wrote 5 lines to src\data\categories.json
+      1 [
+      2   { "id": "documents", "label": "Documents" },
+      3   { "id": "service", "label": "Service" },
+      4   { "id": "parts", "label": "Parts" }
+      5 ]
+
+● Write(src\data\reminders.json)
+  ⎿  Wrote 74 lines to src\data\reminders.json
+       1 [
+       2   {
+       3     "id": "licence",
+       4     "category": "documents",
+       5     "title": "Driving licence",
+       6     "note": "Category B",
+       7     "dueDate": "2033-05-20"
+       8   },
+       9   {
+      10     "id": "inspection",
+     … +64 lines (ctrl+o to expand)
+
+● Write(src\data\tips.json)
+  ⎿  Wrote 52 lines to src\data\tips.json
+       1 [
+       2   {
+       3     "id": "tyre-pressure",
+       4     "title": "Check tyre pressure monthly",
+       5     "text": "Cold weather lowers tyre pressure. Check it on cold
+          tyres once a month. The correct values are on the sticker insid
+         e the fuel filler flap."
+       6   },
+       7   {
+       8     "id": "battery-winter",
+     … +44 lines (ctrl+o to expand)
+
+● Write(src\data\costs.json)
+  ⎿  Wrote 11 lines to src\data\costs.json
+       1 {
+       2   "currency": "PLN",
+       3   "months": [
+       4     { "month": "2026-07", "amount": 180 },
+       5     { "month": "2026-08", "amount": 1240 },
+       6     { "month": "2026-09", "amount": 95 },
+       7     { "month": "2026-10", "amount": 410 },
+       8     { "month": "2026-11", "amount": 860 },
+       9     { "month": "2026-12", "amount": 320 }
+      10   ]
+     … +1 line (ctrl+o to expand)
+
+● Now the pure logic. It uses relative imports only, so it doesn't depend on
+  React or the @/ alias and can be compiled and checked on its own in Node.
+
+● Write(src\logic\format.ts)
+  ⎿  Wrote 15 lines to src\logic\format.ts
+       1 /** 118400 -> "118,400". Deterministic, independent of device lo
+         cale. */
+       2 export function formatNumber(value: number): string {
+       3   const rounded = Math.round(value);
+       4   const sign = rounded < 0 ? '-' : '';
+       5   return sign + Math.abs(rounded).toString().replace(/\B(?=(\d{3
+         })+(?!\d))/g, ',');
+       6 }
+       7
+       8 /** plural(1, 'day') -> "1 day", plural(3, 'day') -> "3 days" */
+     … +7 lines (ctrl+o to expand)
+
+● Write(src\logic\status.ts)
+  ⎿  Wrote 73 lines to src\logic\status.ts
+       1 import type { ReminderItem, Status } from '../types';
+       2 import { formatNumber, plural } from './format';
+       3
+       4 /** When an item stops being "ok". Wear is overdue from `overdue
+         Wear`. */
+       5 export const THRESHOLDS = {
+       6   soonDays: 30,
+       7   soonKm: 1000,
+       8   soonWear: 70,
+       9   overdueWear: 90,
+     … +64 lines (ctrl+o to expand)
+
+● Write(src\logic\reminders.ts)
+  ⎿  Wrote 43 lines to src\logic\reminders.ts
+       1 import type { ReminderItem, ReminderView, RemindersAction, Remin
+         dersState } from '../types';
+       2 import { assessItem, compareUrgency, type StatusContext } from '
+         ./status';
+       3
+       4 export const initialRemindersState: RemindersState = { doneIds:
+         [], snoozedIds: [] };
+       5
+       6 export function remindersReducer(state: RemindersState, action:
+         RemindersAction): RemindersState {
+     … +37 lines (ctrl+o to expand)
+
+● Write(src\logic\rings.ts)
+  ⎿  Wrote 21 lines to src\logic\rings.ts
+       1 import type { Category, ReminderView, RingProgress } from '../ty
+         pes';
+       2
+       3 /** Share of items in each category that are ok (0–1). */
+       4 export function ringProgress(categories: Category[], views: Remi
+         nderView[]): RingProgress[] {
+       5   return categories.map(({ id, label }) => {
+       6     const items = views.filter((view) => view.category === id);
+       7     const okCount = items.filter((view) => view.status === 'ok')
+         .length;
+     … +14 lines (ctrl+o to expand)
+
+● Write(src\logic\tips.ts)
+  ⎿  Wrote 12 lines to src\logic\tips.ts
+       1 import type { Tip } from '../types';
+       2
+       3 /**
+       4  * Random tip that is never the same as the previous one (when t
+         here is more than one tip).
+       5  * `random` is injectable so the function stays pure and testabl
+         e.
+       6  */
+       7 export function pickTip(tips: Tip[], previousId: string | null,
+         random: () => number = Math.random): Tip {
+     … +5 lines (ctrl+o to expand)
+
+● Write(src\logic\greeting.ts)
+  ⎿  Wrote 6 lines to src\logic\greeting.ts
+      1 /** Greeting for an hour of the day (0–23). */
+      2 export function greeting(hour: number): string {
+      3   if (hour >= 5 && hour < 12) return 'Good morning';
+      4   if (hour >= 12 && hour < 18) return 'Good afternoon';
+      5   return 'Good evening';
+      6 }
+
+● Write(src\logic\costs.ts)
+  ⎿  Wrote 24 lines to src\logic\costs.ts
+      1 import type { CostHistory } from '../types';
+      2
+      3 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul',
+        'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      4
+      5 /** "2026-08" -> "Aug" */
+      6 export function monthLabel(month: string): string {
+      7   const index = Number(month.slice(5, 7)) - 1;
+      8   return MONTHS[index] ?? month;
+      9 }
+     … +15 lines (ctrl+o to expand)
+
+● Write(src\data\index.ts)
+  ⎿  Wrote 13 lines to src\data\index.ts
+       1 import type { Category, CostHistory, ReminderItem, Tip, Vehicle
+         } from '../types';
+       2 import categoriesJson from './categories.json';
+       3 import costsJson from './costs.json';
+       4 import remindersJson from './reminders.json';
+       5 import tipsJson from './tips.json';
+       6 import vehicleJson from './vehicle.json';
+       7
+       8 // JSON is typed as plain strings; the casts narrow ids/categori
+         es to their unions.
+     … +5 lines (ctrl+o to expand)
+
+● Running the typecheck, then compiling the logic and data into the scratchpad
+  and running assertions against the real data:
+
+  Ran 3 shell commands · 2 failed (ctrl+o to expand)
+
+● It compiled. Writing the assertion script:
+
+  Made 1 scratchpad edit +73, ran 1 shell command (ctrl+o to expand)
+
+● Step 2 is done and passes npx tsc --noEmit. Not committed. I also ran a check
+  script against the real data, and all its assertions pass.
+
+  What's in it
+  - src/types.ts: the types for the data, the user's actions (done / later) and
+    what the screen needs. One reminder can be tracked by due date, by km or by
+    wear %. It can also use date and km together, in which case whichever comes
+    first counts.
+  - Data in src/data/:
+    - vehicle.json: the car, mileage 118,400 km and the fixed today date,
+      2026-12-14.
+    - reminders.json: 10 items. You listed 11, but I count 10: licence,
+      inspection and OC (3), plus oil, annual service and brake fluid (3), plus
+      brake pads, wipers, battery and tyres (4).
+    - tips.json: 10 mechanic tips.
+    - costs.json: 6 months of spending in PLN.
+    - categories.json: the 3 categories.
+    - index.ts (src/data/index.ts): exports the data with the right types.
+  - Logic in src/logic/, plain functions with no React:
+    - status.ts: a reminder is overdue after its date or km has passed, or from
+      90% wear. It is soon within 30 days, within 1,000 km, or from 70% wear.
+      Otherwise it is ok.
+    - reminders.ts: handles Done, Later and Reset, and sorts the list (most
+      urgent first, snoozed cards at the bottom in the order they were snoozed).
+      Done cards count as ok.
+    - rings.ts: the ring percentages and the "All set" check.
+    - tips.ts: picks a random tip, never the same one twice in a row.
+    - greeting.ts and costs.ts: the greeting by time of day and the cost summary
+      for the chart.
+    - format.ts: number formatting like "118,400 km", fixed so it doesn't depend
+      on the phone's language settings.
+
+  What the data produces
+  Attention order: brake-fluid > oc-insurance > wipers > inspection > oil >
+  brake-pads > tyres
+  Rings: Documents 1/3, Service 1/3, Parts 1/4
+  The script also checked:
+  - Later moves the card to the bottom.
+  - Done removes the card, fills the ring and clears the snooze.
+  - Marking everything done gives "All set", and Reset goes back to the start.
+  - The tip never repeats across 2,000 picks.
+  - Oil shows "600 km left" because the km limit comes before the date.
+
+  Decisions to check
+  - I added a reset action. Without it, after "All set" the only way to see the
+    demo again is to restart the app. My plan is a small "Start over" button on
+    the All set screen.
+  - Brake fluid (24 days overdue) sorts above OC insurance (6 days overdue).
+    Driving without OC is illegal, so documents could be given extra weight to
+    put it first. It's a one-line change.
+  - The greeting uses the phone's real clock. All due dates use the fixed date
+    from the data.
+  - The check script is only in the scratchpad:
+    C:\Users\pc\AppData\Local\Temp\claude\s\101285903040\scratchpad\check.js.
+    Nothing was added to the repo, since you didn't ask for tests.
+
+  Should Documents get the extra weight so OC insurance comes first? Tell me,
+  and say when to commit and start step 3 (the Home screen layout).
+❯ Yes, give document extra weight, legal stuff like OC matters more than brake
+  fluid that is 24 days overdue. Keep the reset, start over button will be
+  handy for the demo video.
+  Commit and go with step 3
+
+● I'll make the order status first, then legal documents, then how overdue the
+  item is. That way an overdue document always comes before other overdue items,
+  and a document due soon comes before other items due soon.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● OC insurance now comes first. Re-wrapping one long comment, then committing
+  step 2:
+
+● Update(src\logic\reminders.ts)
+  ⎿  Added 2 lines, removed 2 lines
+      30  }
+      31 
+      32  /**
+      33 - * Items that need attention: most urgent first (legal document
+         -s first within a status), snoozed ones at the bottom           
+      34 - * in the order they were snoozed (latest last).               
+      33 + * Items that need attention: most urgent first (legal document
+         +s first within a status),                                      
+      34 + * snoozed ones at the bottom in the order they were snoozed (l
+         +atest last).                                                   
+      35   */
+      36  export function attentionList(views: ReminderView[], state: Rem
+          indersState): ReminderView[] {
+      37    const pending = views.filter((view) => view.status !== 'ok');
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Step 2 is committed as 0658add. For step 3 I'm checking the reanimated and SVG
+  APIs I plan to use against the installed type definitions, and whether vector
+  icons are available:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● All the reanimated APIs I need are there. @expo/vector-icons isn't installed,
+  so this step uses no icons: colour accents and badges only, no new dependency.
+  Writing the hook and components:
+
+● Update(src\theme.ts)
+  ⎿  Added 6 lines
+      51    dark: { ...shared, dark: true, colors: dark },
+      52  };
+      53 
+      54 +/** "#RRGGBB" + opacity 0–1 -> "#RRGGBBAA" */                  
+      55 +export function withAlpha(hex: string, alpha: number): string {
+      56 +  const channel = Math.round(Math.min(Math.max(alpha, 0), 1) * 
+         +255);                                                          
+      57 +  return hex + channel.toString(16).padStart(2, '0');          
+      58 +}                                                              
+      59 +                                                               
+      60  /** Theme that follows the system light/dark setting. */
+      61  export function useTheme(): Theme {
+      62    return themes[useColorScheme() === 'dark' ? 'dark' : 'light']
+          ;
+
+● Write(src\hooks\useReminders.ts)
+  ⎿  Wrote 27 lines to src\hooks\useReminders.ts
+       1 import { useMemo, useReducer } from 'react';
+       2
+       3 import { categories, reminders, vehicle } from '@/data';
+       4 import { attentionList, buildReminderViews, initialRemindersStat
+         e, remindersReducer } from '@/logic/reminders';
+       5 import { isAllSet, ringProgress } from '@/logic/rings';
+       6
+       7 const statusContext = { today: vehicle.today, mileageKm: vehicle
+         .mileageKm };
+       8
+     … +19 lines (ctrl+o to expand)
+
+● Write(src\components\Header.tsx)
+  ⎿  Wrote 33 lines to src\components\Header.tsx
+      1 import { StyleSheet, Text, View } from 'react-native';
+      2
+      3 import { formatNumber } from '@/logic/format';
+      4 import { greeting } from '@/logic/greeting';
+      5 import { useTheme } from '@/theme';
+      6 import type { Vehicle } from '@/types';
+      7
+      8 export function Header({ vehicle }: { vehicle: Vehicle }) {
+      9   const { colors, font, spacing, radius } = useTheme();
+     … +24 lines (ctrl+o to expand)
+
+● Write(src\components\ActivityRings.tsx)
+  ⎿  Wrote 116 lines to src\components\ActivityRings.tsx
+      1 import { useEffect, useRef } from 'react';
+      2 import { StyleSheet, Text, View } from 'react-native';
+      3 import Animated, { Easing, useAnimatedProps, useSharedValue, with
+        Delay, withTiming } from 'react-native-reanimated';
+      4 import Svg, { Circle } from 'react-native-svg';
+      5
+      6 import { useTheme } from '@/theme';
+      7 import type { RingProgress } from '@/types';
+      8
+      9 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+     … +107 lines (ctrl+o to expand)
+
+● Write(src\components\ReminderCard.tsx)
+  ⎿  Wrote 103 lines to src\components\ReminderCard.tsx
+       1 import { Pressable, StyleSheet, Text, View } from 'react-native'
+         ;
+       2
+       3 import { categories } from '@/data';
+       4 import { useTheme, withAlpha } from '@/theme';
+       5 import type { ReminderView, Status } from '@/types';
+       6
+       7 const STATUS_LABEL: Record<Status, string> = { overdue: 'Overdue
+         ', soon: 'Due soon', ok: 'OK' };
+       8
+     … +95 lines (ctrl+o to expand)
+
+● Write(src\app\index.tsx)
+  ⎿  Added 26 lines, removed 18 lines
+       1 -import { StyleSheet, Text, View } from 'react-native';         
+       1 +import { ScrollView, StyleSheet, Text, View } from 'react-nativ
+         +e';                                                            
+       2  import { SafeAreaView } from 'react-native-safe-area-context';
+       3 
+       4 +import { ActivityRings } from '@/components/ActivityRings';    
+       5 +import { Header } from '@/components/Header';                  
+       6 +import { ReminderCard } from '@/components/ReminderCard';      
+       7 +import { vehicle } from '@/data';                              
+       8 +import { useReminders } from '@/hooks/useReminders';           
+       9  import { useTheme } from '@/theme';
+      10 
+      11  export default function HomeScreen() {
+       7 -  const theme = useTheme();                                    
+       8 -  const { colors, spacing, radius, font } = theme;             
+      12 +  const { colors, font, spacing } = useTheme();                
+      13 +  const { items, rings, done, snooze } = useReminders();       
+      14 +  const overdueCount = items.filter((item) => item.status === '
+         +overdue' && !item.snoozed).length;                             
+      15 
+      16    return (
+      11 -    <SafeAreaView style={[styles.screen, { backgroundColor: col
+         -ors.background }]}>                                            
+      12 -      <View style={{ padding: spacing.lg, gap: spacing.md }}>  
+      13 -        <Text style={[font.title, { color: colors.text }]}>Home
+         -</Text>                                                        
+      14 -        <View                                                  
+      15 -          style={{                                             
+      16 -            backgroundColor: colors.surface,                   
+      17 -            borderColor: colors.border,                        
+      18 -            borderWidth: StyleSheet.hairlineWidth,             
+      19 -            borderRadius: radius.md,                           
+      20 -            padding: spacing.lg,                               
+      21 -          }}                                                   
+      22 -        >                                                      
+      23 -          <Text style={[font.body, { color: colors.textMuted }]
+         -}>                                                             
+      24 -            {theme.dark ? 'Dark' : 'Light'} theme from system  
+      17 +    <SafeAreaView style={[styles.screen, { backgroundColor: col
+         +ors.background }]} edges={['top', 'left', 'right']}>           
+      18 +      <ScrollView contentContainerStyle={{ padding: spacing.lg,
+         + gap: spacing.lg, paddingBottom: spacing.xxl * 3 }}>           
+      19 +        <Header vehicle={vehicle} />                           
+      20 +        <ActivityRings rings={rings} />                        
+      21 +                                                               
+      22 +        <View style={styles.sectionHeader}>                    
+      23 +          <Text style={[font.heading, { color: colors.text }]}>
+         +Needs attention</Text>                                         
+      24 +          <Text style={[font.label, { color: overdueCount > 0 ?
+         + colors.status.overdue : colors.textMuted }]}>                 
+      25 +            {overdueCount > 0 ? `${overdueCount} overdue` : `${
+         +items.length} upcoming`}                                       
+      26            </Text>
+      27          </View>
+      27 -      </View>                                                  
+      28 +                                                               
+      29 +        <View style={{ gap: spacing.md }}>                     
+      30 +          {items.map((item) => (                               
+      31 +            <ReminderCard key={item.id} item={item} onDone={don
+         +e} onSnooze={snooze} />                                        
+      32 +          ))}                                                  
+      33 +        </View>                                                
+      34 +      </ScrollView>                                            
+      35      </SafeAreaView>
+      36    );
+      37  }
+      38 
+      39  const styles = StyleSheet.create({
+      40    screen: { flex: 1 },
+      41 +  sectionHeader: { flexDirection: 'row', alignItems: 'baseline'
+         +, justifyContent: 'space-between' },                           
+      42  });
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● I built the Home screen layout for step 3. npx tsc --noEmit passes, but I
+  haven't seen it running in the emulator. Step 2 is committed (0658add), step 3
+  isn't.
+
+  Sorting change from your last message: the order is now status first, then
+  legal documents, then how far past due. OC insurance is now at the top,
+  followed by brake fluid and wipers. The check script was updated and still
+  passes.
+
+  What's on screen
+  - Header.tsx (src/components/Header.tsx): the greeting by time of day, "Škoda
+    Octavia 1.5 TSI · 2018", and a mileage chip showing "118,400 km". I spelled
+    it Škoda, the brand's real name; say if you'd rather have "Skoda".
+  - ActivityRings.tsx (src/components/ActivityRings.tsx): three rings inside
+    each other (Documents outside, Parts inside), drawn with SVG.
+    - On open they fill one after another (about 0.9 s, slight delay between
+      rings). When a value changes, they animate to the new value.
+    - A legend next to them shows the % and "1 of 3 OK" for each category.
+  - ReminderCard.tsx (src/components/ReminderCard.tsx):
+    - A coloured stripe and a badge show the status (Overdue / Due soon /
+      Snoozed), plus the category name, title, note and the reason (e.g.
+      "Overdue by 6 days").
+    - Done and Later buttons sit at the bottom. A snoozed card is faded and has
+      no Later button.
+  - useReminders.ts (src/hooks/useReminders.ts): connects the step 2 logic to
+    the screen.
+  - index.tsx (src/app/index.tsx): the scrolling Home screen, with a "Needs
+    attention" title and the overdue count. There's empty space at the bottom
+    for the Ask AI mechanic button in step 5.
+
+  Different from the plan: I already connected Done and Later to the logic so
+  you can check the rings filling now. Cards still disappear and move without
+  animation, and there are no haptics or "All set" screen yet. Those come in
+  step 4.
+
+  No icons: @expo/vector-icons isn't installed in this project, so I used colour
+  accents instead of adding a dependency. If you want icons for each category
+  or item, I can add it with npx expo install in step 6.
+
+  To check in the emulator:
+  1. The rings fill one after another on open.
+  2. The cards come in this order: OC insurance, brake fluid, wipers,
+     inspection, oil, brake pads, tyres.
+  3. Done on a Parts card fills the inner ring by 25%.
+  4. Later moves the card to the bottom and fades it.
+  5. Both light and dark mode look right.
+
+  Tell me what you see and whether to commit. Then I'll move to step 4: card
+  animations, haptics and the "All set" state.
+
+❯ Looks good, logic works, rings fill correctly in both themes. Before step 4
+  the cards need work:
+  cards are too tall, only 2-3 fit on screen. let's try make them more compact
+  Done and Later take half the card. make them smaller, maybe on the right side
+  of the title row or a compact row
+  Done is bright blue on every card and fights with the urgency colors. make it
+  more subtle
+  urgency is shown 3 times: stripe, badge and red text. drop the badge, keep
+  stripe and the reason text
+  put total items left in the center of the rings, like "5 to do"
+  But dont commit yet, I check on the emulator first
+
+● You're right on all five points. Here's my plan for the card.
+
+  - Done becomes a small circle on the left, like a checkbox. Its outline is the
+    category colour, so tapping it ties visually to the ring that fills. It's
+    quieter than a blue button.
+  - Later becomes a small grey pill on the right of the title row.
+  - Badge and category label are removed. The stripe and the reason text stay.
+    The note joins the reason on one line, cut off if too long.
+
+  Each card shrinks to two lines of text, about 64 px tall.
+
+● Write(src\components\ReminderCard.tsx)
+  ⎿  Added 54 lines, removed 70 lines
+       1  import { Pressable, StyleSheet, Text, View } from 'react-native
+          ';
+       2 
+       3 -import { categories } from '@/data';                           
+       4 -import { useTheme, withAlpha } from '@/theme';                 
+       5 -import type { ReminderView, Status } from '@/types';           
+       3 +import { useTheme } from '@/theme';                            
+       4 +import type { ReminderView } from '@/types';                   
+       5 
+       7 -const STATUS_LABEL: Record<Status, string> = { overdue: 'Overdu
+         -e', soon: 'Due soon', ok: 'OK' };                              
+       8 -                                                               
+       6  interface Props {
+       7    item: ReminderView;
+       8    onDone: (id: string) => void;
+       9    onSnooze: (id: string) => void;
+      10  }
+      11 
+      12 +/**                                                            
+      13 + * Compact reminder row. Urgency is shown by the stripe and the
+         + reason text.                                                  
+      14 + * The check circle uses the category colour, matching the ring
+         + it fills.                                                     
+      15 + */                                                            
+      16  export function ReminderCard({ item, onDone, onSnooze }: Props)
+           {
+      17    const { colors, font, spacing, radius } = useTheme();
+      18    const statusColor = item.snoozed ? colors.textMuted : colors.
+          status[item.status];
+      18 -  const categoryLabel = categories.find((c) => c.id === item.ca
+         -tegory)?.label ?? item.category;                               
+      19 +  const reason = item.snoozed ? `Snoozed · ${item.reason}` : it
+         +em.reason;                                                     
+      20 
+      21    return (
+      22      <View
+     ...
+       26            backgroundColor: colors.surface,
+       27            borderColor: colors.border,
+       28            borderRadius: radius.md,
+       28 -          opacity: item.snoozed ? 0.75 : 1,                   
+       29 +          opacity: item.snoozed ? 0.7 : 1,                    
+       30          },
+       31        ]}
+       32      >
+       32 -      <View style={[styles.accent, { backgroundColor: statusCo
+          -lor }]} />                                                    
+       33 +      <View style={[styles.stripe, { backgroundColor: statusCo
+          +lor }]} />                                                    
+       34 
+       34 -      <View style={[styles.body, { padding: spacing.lg, gap: s
+          -pacing.xs }]}>                                                
+       35 -        <View style={styles.topRow}>                          
+       36 -          <View style={[styles.badge, { backgroundColor: withA
+          -lpha(statusColor, 0.14), borderRadius: radius.pill }]}>       
+       37 -            <Text style={[font.caption, { color: statusColor }
+          -]}>{item.snoozed ? 'Snoozed' : STATUS_LABEL[item.status]}</Tex
+          -t>                                                            
+       38 -          </View>                                             
+       39 -          <Text style={[font.caption, { color: colors.category
+          -[item.category] }]}>{categoryLabel}</Text>                    
+       40 -        </View>                                               
+       35 +      <Pressable                                              
+       36 +        onPress={() => onDone(item.id)}                       
+       37 +        accessibilityRole="checkbox"                          
+       38 +        accessibilityState={{ checked: false }}               
+       39 +        accessibilityLabel={`Mark ${item.title} as done`}     
+       40 +        hitSlop={10}                                          
+       41 +        style={({ pressed }) => [                             
+       42 +          styles.check,                                       
+       43 +          { borderColor: colors.category[item.category], trans
+          +form: [{ scale: pressed ? 0.9 : 1 }] },                       
+       44 +        ]}                                                    
+       45 +      />                                                      
+       46 
+       42 -        <Text style={[font.heading, { color: colors.text, marg
+          -inTop: spacing.xs }]}>{item.title}</Text>                     
+       43 -        {item.note ? <Text style={[font.body, { color: colors.
+          -textMuted }]}>{item.note}</Text> : null}                      
+       44 -        <Text style={[font.label, { color: statusColor }]}>{it
+          -em.reason}</Text>                                             
+       45 -                                                              
+       46 -        <View style={[styles.actions, { marginTop: spacing.md,
+          - gap: spacing.sm }]}>                                         
+       47 -          <ActionButton                                       
+       48 -            label="Done"                                      
+       49 -            accessibilityLabel={`Mark ${item.title} as done`} 
+       50 -            background={colors.primary}                       
+       51 -            color={colors.onPrimary}                          
+       52 -            onPress={() => onDone(item.id)}                   
+       53 -          />                                                  
+       54 -          {!item.snoozed && (                                 
+       55 -            <ActionButton                                     
+       56 -              label="Later"                                   
+       57 -              accessibilityLabel={`Snooze ${item.title}`}     
+       58 -              background={colors.surfaceMuted}                
+       59 -              color={colors.text}                             
+       60 -              onPress={() => onSnooze(item.id)}               
+       61 -            />                                                
+       62 -          )}                                                  
+       63 -        </View>                                               
+       47 +      <View style={styles.texts}>                             
+       48 +        <Text style={[font.subheading, { color: colors.text }]
+          +} numberOfLines={1}>                                          
+       49 +          {item.title}                                        
+       50 +        </Text>                                               
+       51 +        <Text style={[font.caption, { color: colors.textMuted 
+          +}]} numberOfLines={1}>                                        
+       52 +          <Text style={{ color: statusColor }}>{reason}</Text>
+       53 +          {item.note ? ` · ${item.note}` : ''}                
+       54 +        </Text>                                               
+       55        </View>
+       56 +                                                              
+       57 +      {!item.snoozed && (                                     
+       58 +        <Pressable                                            
+       59 +          onPress={() => onSnooze(item.id)}                   
+       60 +          accessibilityRole="button"                          
+       61 +          accessibilityLabel={`Snooze ${item.title}`}         
+       62 +          hitSlop={8}                                         
+       63 +          style={({ pressed }) => [                           
+       64 +            styles.later,                                     
+       65 +            { backgroundColor: colors.surfaceMuted, borderRadi
+          +us: radius.pill, marginRight: spacing.md, opacity: pressed ? 0
+          +.6 : 1 },                                                     
+       66 +          ]}                                                  
+       67 +        >                                                     
+       68 +          <Text style={[font.caption, { color: colors.textMute
+          +d }]}>Later</Text>                                            
+       69 +        </Pressable>                                          
+       70 +      )}                                                      
+       71      </View>
+       72    );
+       73  }
+       74 
+       69 -interface ActionButtonProps {                                 
+       70 -  label: string;                                              
+       71 -  accessibilityLabel: string;                                 
+       72 -  background: string;                                         
+       73 -  color: string;                                              
+       74 -  onPress: () => void;                                        
+       75 -}                                                             
+       76 -                                                              
+       77 -function ActionButton({ label, accessibilityLabel, background,
+          - color, onPress }: ActionButtonProps) {                       
+       78 -  const { font, radius } = useTheme();                        
+       79 -  return (                                                    
+       80 -    <Pressable                                                
+       81 -      onPress={onPress}                                       
+       82 -      accessibilityRole="button"                              
+       83 -      accessibilityLabel={accessibilityLabel}                 
+       84 -      hitSlop={6}                                             
+       85 -      style={({ pressed }) => [                               
+       86 -        styles.button,                                        
+       87 -        { backgroundColor: background, borderRadius: radius.sm
+          -, opacity: pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0
+          -.97 : 1 }] },                                                 
+       88 -      ]}                                                      
+       89 -    >                                                         
+       90 -      <Text style={[font.label, { color }]}>{label}</Text>    
+       91 -    </Pressable>                                              
+       92 -  );                                                          
+       93 -}                                                             
+       94 -                                                              
+       75  const styles = StyleSheet.create({
+       96 -  card: { flexDirection: 'row', overflow: 'hidden', borderWidt
+          -h: StyleSheet.hairlineWidth },                                
+       97 -  accent: { width: 4 },                                       
+       98 -  body: { flex: 1 },                                          
+       99 -  topRow: { flexDirection: 'row', alignItems: 'center', justif
+          -yContent: 'space-between' },                                  
+      100 -  badge: { paddingHorizontal: 8, paddingVertical: 3 },        
+      101 -  actions: { flexDirection: 'row' },                          
+      102 -  button: { minWidth: 88, paddingHorizontal: 16, paddingVertic
+          -al: 9, alignItems: 'center' },                                
+       76 +  card: {                                                     
+       77 +    flexDirection: 'row',                                     
+       78 +    alignItems: 'center',                                     
+       79 +    minHeight: 64,                                            
+       80 +    overflow: 'hidden',                                       
+       81 +    borderWidth: StyleSheet.hairlineWidth,                    
+       82 +  },                                                          
+       83 +  stripe: { alignSelf: 'stretch', width: 4 },                 
+       84 +  check: { width: 24, height: 24, borderRadius: 12, borderWidt
+          +h: 2, marginHorizontal: 14 },                                 
+       85 +  texts: { flex: 1, gap: 2, paddingVertical: 12, paddingRight:
+          + 8 },                                                         
+       86 +  later: { paddingHorizontal: 12, paddingVertical: 6 },       
+       87  });
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Fixing the indentation of the <Svg> block, which is now nested one level
+  deeper:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● One more fix: newer React Native versions deprecate the pointerEvents prop in
+  favour of the style property. Moving it into the style:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● I made all five card changes. npx tsc --noEmit passes, but I haven't seen it
+  on the emulator. Nothing is committed.
+
+  Cards (ReminderCard.tsx (src/components/ReminderCard.tsx))
+  ▌ ◯  OC insurance                          (Later)
+  ▌    Overdue by 6 days · Third-party liability…
+  - Height: each card is now two lines of text, at least 64 px tall instead of
+    about 150 px, with 8 px between cards instead of 12. About 7–8 cards should
+    fit on screen.
+  - Done: the blue button is now a small empty circle on the left, like a
+    checkbox. Its outline is in the category colour, so tapping it matches the
+    ring that fills. In step 4 it will fill with a ✓ when tapped.
+  - Later: now a small grey pill on the right.
+  - Urgency: shown only by the stripe and the reason text. I removed the badge
+    and the category label.
+  - Note: sits on the same line as the reason, in grey, and is cut off with "…"
+    if too long.
+  - Snoozed cards: fade, the stripe turns grey, the reason reads "Snoozed · Due
+    in 15 days", and there's no Later button.
+  - Accessibility: the circle is announced as a checkbox, "Mark OC insurance as
+    done".
+
+  Rings (ActivityRings.tsx (src/components/ActivityRings.tsx))
+  - The centre shows the number of items left and "to do", e.g. "7 to do". It
+    counts snoozed items too, because they're still left.
+  - I made the rings slightly bigger (148 → 156 px) and the strokes thinner (14
+    → 13 px) so the number fits inside the inner ring.
+
+  The tap area around the circle is enlarged, but please check it's easy to hit
+  on the emulator. Also check the long note on OC insurance is cut off cleanly
+  rather than pushing the Later pill.
+
+  How does it look?
+
+❯ Much better, everything fits on one screen now and long notes are cut off
+  cleanly. Commit and go with step 4.
+
+● Committing step 3, then checking the installed expo-haptics API (AGENTS.md
+  says not to rely on memory for Expo APIs):
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● Step 3 is committed as 7de7fcd. On Android the haptics helper will use
+  performAndroidHapticsAsync, which needs no VIBRATE permission, and I'm
+  checking the layout-animation builders next. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The APIs I planned to use are all there. Writing the haptics helper and the
+  All set card:
+● Write(src\utils\haptics.ts)
+  ⎿  Wrote 31 lines to src\utils\haptics.ts
+       1 import * as Haptics from 'expo-haptics';
+       2 import { Platform } from 'react-native';
+       3
+       4 /**
+       5  * Named haptics for the app, so screens say what happened, not
+         how it feels.
+       6  * Android uses the system haptics engine (performAndroidHaptics
+         Async), which feels
+       7  * closer to iOS than the plain vibrator and needs no VIBRATE pe
+         rmission.
+     … +24 lines (ctrl+o to expand)
+
+● Write(src\components\AllSet.tsx)
+  ⎿  Wrote 56 lines to src\components\AllSet.tsx
+      1 import { Pressable, StyleSheet, Text, View } from 'react-native';
+      2 import Animated, { FadeInDown, ZoomIn } from 'react-native-reanim
+        ated';
+      3
+      4 import { useTheme, withAlpha } from '@/theme';
+      5
+      6 interface Props {
+      7   carName: string;
+      8   onStartOver: () => void;
+      9 }
+     … +47 lines (ctrl+o to expand)
+
+● Now the card: tapping the circle fills it with a ✓ first, and the card is
+  removed shortly after.
+
+● Write(src\components\ReminderCard.tsx)
+  ⎿  Added 64 lines, removed 9 lines
+       1 +import { useEffect, useState } from 'react';                   
+       2  import { Pressable, StyleSheet, Text, View } from 'react-native
+          ';
+       3 +import Animated, { ZoomIn } from 'react-native-reanimated';    
+       4 
+       5  import { useTheme } from '@/theme';
+       6  import type { ReminderView } from '@/types';
+       7 +import { haptics } from '@/utils/haptics';                     
+       8 
+       9 +/** Time to show the filled check before the card leaves the li
+         +st. */                                                         
+      10 +const CHECK_HOLD_MS = 320;                                     
+      11 +                                                               
+      12  interface Props {
+      13    item: ReminderView;
+      14    onDone: (id: string) => void;
+     ...
+      21   */
+      22  export function ReminderCard({ item, onDone, onSnooze }: Props)
+           {
+      23    const { colors, font, spacing, radius } = useTheme();
+      24 +  const [checked, setChecked] = useState(false);               
+      25    const statusColor = item.snoozed ? colors.textMuted : colors.
+          status[item.status];
+      26 +  const categoryColor = colors.category[item.category];        
+      27    const reason = item.snoozed ? `Snoozed · ${item.reason}` : it
+          em.reason;
+      28 
+      29 +  // Let the check animation play, then remove the card.       
+      30 +  useEffect(() => {                                            
+      31 +    if (!checked) return;                                      
+      32 +    const timer = setTimeout(() => onDone(item.id), CHECK_HOLD_
+         +MS);                                                           
+      33 +    return () => clearTimeout(timer);                          
+      34 +  }, [checked, item.id, onDone]);                              
+      35 +                                                               
+      36 +  const handleCheck = () => {                                  
+      37 +    if (checked) return;                                       
+      38 +    haptics.done();                                            
+      39 +    setChecked(true);                                          
+      40 +  };                                                           
+      41 +                                                               
+      42 +  const handleSnooze = () => {                                 
+      43 +    if (checked) return;                                       
+      44 +    haptics.snooze();                                          
+      45 +    onSnooze(item.id);                                         
+      46 +  };                                                           
+      47 +                                                               
+      48    return (
+      49      <View
+      50        style={[
+     ...
+       60        <View style={[styles.stripe, { backgroundColor: statusCo
+           lor }]} />
+       61 
+       62        <Pressable
+       36 -        onPress={() => onDone(item.id)}                       
+       63 +        onPress={handleCheck}                                 
+       64          accessibilityRole="checkbox"
+       38 -        accessibilityState={{ checked: false }}               
+       65 +        accessibilityState={{ checked }}                      
+       66          accessibilityLabel={`Mark ${item.title} as done`}
+       67          hitSlop={10}
+       68          style={({ pressed }) => [
+       69            styles.check,
+       43 -          { borderColor: colors.category[item.category], trans
+          -form: [{ scale: pressed ? 0.9 : 1 }] },                       
+       70 +          { borderColor: categoryColor, transform: [{ scale: p
+          +ressed && !checked ? 0.9 : 1 }] },                            
+       71          ]}
+       45 -      />                                                      
+       72 +      >                                                       
+       73 +        {checked && (                                         
+       74 +          <Animated.View                                      
+       75 +            entering={ZoomIn.springify().dampingRatio(0.55)}  
+       76 +            style={[styles.checkFill, { backgroundColor: categ
+          +oryColor }]}                                                  
+       77 +          >                                                   
+       78 +            <Text style={[styles.checkMark, { color: colors.on
+          +Primary }]}>✓</Text>                                          
+       79 +          </Animated.View>                                    
+       80 +        )}                                                    
+       81 +      </Pressable>                                            
+       82 
+       83        <View style={styles.texts}>
+       48 -        <Text style={[font.subheading, { color: colors.text }]
+          -} numberOfLines={1}>                                          
+       84 +        <Text                                                 
+       85 +          style={[font.subheading, { color: checked ? colors.t
+          +extMuted : colors.text }]}                                    
+       86 +          numberOfLines={1}                                   
+       87 +        >                                                     
+       88            {item.title}
+       89          </Text>
+       90          <Text style={[font.caption, { color: colors.textMuted
+           }]} numberOfLines={1}>
+       52 -          <Text style={{ color: statusColor }}>{reason}</Text>
+       91 +          <Text style={{ color: checked ? colors.status.ok : s
+          +tatusColor }}>{checked ? 'Done' : reason}</Text>              
+       92            {item.note ? ` · ${item.note}` : ''}
+       93          </Text>
+       94        </View>
+       95 
+       96        {!item.snoozed && (
+       97          <Pressable
+       59 -          onPress={() => onSnooze(item.id)}                   
+       98 +          onPress={handleSnooze}                              
+       99 +          disabled={checked}                                  
+      100            accessibilityRole="button"
+      101            accessibilityLabel={`Snooze ${item.title}`}
+      102            hitSlop={8}
+      103            style={({ pressed }) => [
+      104              styles.later,
+       65 -            { backgroundColor: colors.surfaceMuted, borderRadi
+          -us: radius.pill, marginRight: spacing.md, opacity: pressed ? 0
+          -.6 : 1 },                                                     
+      105 +            {                                                 
+      106 +              backgroundColor: colors.surfaceMuted,           
+      107 +              borderRadius: radius.pill,                      
+      108 +              marginRight: spacing.md,                        
+      109 +              opacity: checked ? 0.4 : pressed ? 0.6 : 1,     
+      110 +            },                                                
+      111            ]}
+      112          >
+      113            <Text style={[font.caption, { color: colors.textMute
+           d }]}>Later</Text>
+     ...
+      126      borderWidth: StyleSheet.hairlineWidth,
+      127    },
+      128    stripe: { alignSelf: 'stretch', width: 4 },
+       84 -  check: { width: 24, height: 24, borderRadius: 12, borderWidt
+          -h: 2, marginHorizontal: 14 },                                 
+      129 +  check: {                                                    
+      130 +    width: 24,                                                
+      131 +    height: 24,                                               
+      132 +    borderRadius: 12,                                         
+      133 +    borderWidth: 2,                                           
+      134 +    marginHorizontal: 14,                                     
+      135 +    alignItems: 'center',                                     
+      136 +    justifyContent: 'center',                                 
+      137 +  },                                                          
+      138 +  checkFill: { width: 24, height: 24, borderRadius: 12, alignI
+          +tems: 'center', justifyContent: 'center' },                   
+      139 +  checkMark: { fontSize: 14, fontWeight: '800', lineHeight: 16
+          + },                                                           
+      140    texts: { flex: 1, gap: 2, paddingVertical: 12, paddingRight:
+            8 },
+      141    later: { paddingHorizontal: 12, paddingVertical: 6 },
+      142  });
+
+● Now the ring centre (✓ when everything is done) and the Home screen with
+  entering, exiting and reorder animations:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Write(src\app\index.tsx)
+  ⎿  Added 49 lines, removed 15 lines
+       1 +import { useEffect, useRef } from 'react';                     
+       2  import { ScrollView, StyleSheet, Text, View } from 'react-nativ
+          e';
+       3 +import Animated, { FadeIn, FadeInDown, FadeOut, FadeOutRight, L
+         +inearTransition } from 'react-native-reanimated';              
+       4  import { SafeAreaView } from 'react-native-safe-area-context';
+       5 
+       6  import { ActivityRings } from '@/components/ActivityRings';
+       7 +import { AllSet } from '@/components/AllSet';                  
+       8  import { Header } from '@/components/Header';
+       9  import { ReminderCard } from '@/components/ReminderCard';
+      10  import { vehicle } from '@/data';
+      11  import { useReminders } from '@/hooks/useReminders';
+      12  import { useTheme } from '@/theme';
+      13 +import { haptics } from '@/utils/haptics';                     
+      14 
+      15 +/** Cards slide into their new place when one is removed or sno
+         +ozed. */                                                       
+      16 +const cardLayout = LinearTransition.springify().dampingRatio(0.
+         +85);                                                           
+      17 +                                                               
+      18  export default function HomeScreen() {
+      19    const { colors, font, spacing } = useTheme();
+      13 -  const { items, rings, done, snooze } = useReminders();       
+      20 +  const { items, rings, allSet, done, snooze, reset } = useRemi
+         +nders();                                                       
+      21    const overdueCount = items.filter((item) => item.status === '
+          overdue' && !item.snoozed).length;
+      22 
+      23 +  // Celebrate only the moment the last ring closes, not on mou
+         +nt.                                                            
+      24 +  const wasAllSet = useRef(allSet);                            
+      25 +  useEffect(() => {                                            
+      26 +    if (allSet && !wasAllSet.current) haptics.allSet();        
+      27 +    wasAllSet.current = allSet;                                
+      28 +  }, [allSet]);                                                
+      29 +                                                               
+      30 +  const handleStartOver = () => {                              
+      31 +    haptics.reset();                                           
+      32 +    reset();                                                   
+      33 +  };                                                           
+      34 +                                                               
+      35    return (
+      36      <SafeAreaView style={[styles.screen, { backgroundColor: col
+          ors.background }]} edges={['top', 'left', 'right']}>
+      37        <ScrollView contentContainerStyle={{ padding: spacing.lg,
+           gap: spacing.lg, paddingBottom: spacing.xxl * 3 }}>
+      19 -        <Header vehicle={vehicle} />                           
+      20 -        <ActivityRings rings={rings} remaining={items.length} /
+         ->                                                              
+      38 +        <Animated.View entering={FadeIn.duration(400)}>        
+      39 +          <Header vehicle={vehicle} />                         
+      40 +        </Animated.View>                                       
+      41 +        <Animated.View entering={FadeInDown.delay(100).springif
+         +y().dampingRatio(0.8)}>                                        
+      42 +          <ActivityRings rings={rings} remaining={items.length}
+         + />                                                            
+      43 +        </Animated.View>                                       
+      44 
+      22 -        <View style={styles.sectionHeader}>                    
+      23 -          <Text style={[font.heading, { color: colors.text }]}>
+         -Needs attention</Text>                                         
+      24 -          <Text style={[font.label, { color: overdueCount > 0 ?
+         - colors.status.overdue : colors.textMuted }]}>                 
+      25 -            {overdueCount > 0 ? `${overdueCount} overdue` : `${
+         -items.length} upcoming`}                                       
+      26 -          </Text>                                              
+      27 -        </View>                                                
+      45 +        {allSet ? (                                            
+      46 +          <AllSet carName={`${vehicle.make} ${vehicle.model}`} 
+         +onStartOver={handleStartOver} />                               
+      47 +        ) : (                                                  
+      48 +          <View style={{ gap: spacing.sm }}>                   
+      49 +            <Animated.View entering={FadeIn.delay(250)} exiting
+         +={FadeOut.duration(150)} style={styles.sectionHeader}>         
+      50 +              <Text style={[font.heading, { color: colors.text 
+         +}]}>Needs attention</Text>                                     
+      51 +              <Text style={[font.label, { color: overdueCount >
+         + 0 ? colors.status.overdue : colors.textMuted }]}>             
+      52 +                {overdueCount > 0 ? `${overdueCount} overdue` :
+         + `${items.length} upcoming`}                                   
+      53 +              </Text>                                          
+      54 +            </Animated.View>                                   
+      55 
+      29 -        <View style={{ gap: spacing.sm }}>                     
+      30 -          {items.map((item) => (                               
+      31 -            <ReminderCard key={item.id} item={item} onDone={don
+         -e} onSnooze={snooze} />                                        
+      32 -          ))}                                                  
+      33 -        </View>                                                
+      56 +            {items.map((item, index) => (                      
+      57 +              <Animated.View                                   
+      58 +                key={item.id}                                  
+      59 +                entering={FadeInDown.delay(300 + index * 60).sp
+         +ringify().dampingRatio(0.8)}                                   
+      60 +                exiting={FadeOutRight.duration(220)}           
+      61 +                layout={cardLayout}                            
+      62 +              >                                                
+      63 +                <ReminderCard item={item} onDone={done} onSnooz
+         +e={snooze} />                                                  
+      64 +              </Animated.View>                                 
+      65 +            ))}                                                
+      66 +          </View>                                              
+      67 +        )}                                                     
+      68        </ScrollView>
+      69      </SafeAreaView>
+      70    );
+     ...
+      72 
+      73  const styles = StyleSheet.create({
+      74    screen: { flex: 1 },
+      41 -  sectionHeader: { flexDirection: 'row', alignItems: 'baseline'
+         -, justifyContent: 'space-between' },                           
+      75 +  sectionHeader: { flexDirection: 'row', alignItems: 'baseline'
+         +, justifyContent: 'space-between', marginBottom: 4 },          
+      76  });
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Step 4 is written and passes npx tsc --noEmit, but I haven't seen it on the
+  emulator. Step 3 is committed as 7de7fcd; step 4 isn't.
+
+  Card actions (ReminderCard.tsx (src/components/ReminderCard.tsx), index.tsx
+  (src/app/index.tsx))
+  - Done: the circle fills with the category colour and a ✓, and the text
+    changes to "Done" in green. After 0.32 s the card slides out to the right.
+    The cards below spring up into the gap, the ring fills, and the number in
+    the centre changes. Later is disabled during that pause so it can't be
+    tapped twice.
+  - Later: the card springs down to the bottom of the list and fades.
+  - On open: the header fades in, the rings card rises into place, then the
+    cards come in one after another, 60 ms apart. The same happens after Start
+    over.
+
+  All set (AllSet.tsx (src/components/AllSet.tsx))
+  - When the last card is gone, the ring centre shows a green ✓ and "all set". A
+    card appears with a ✓, "All set" and "Documents, service and parts are up
+    to date for your Škoda Octavia".
+  - Start over resets the demo and the cards come back in.
+
+  Haptics (utils/haptics.ts (src/utils/haptics.ts))
+  - Named by what happened: done, snooze, all set, reset, plus open and close
+    for the drawer in step 5.
+  - On Android it uses the phone's haptics engine, as the expo-haptics types
+    recommend. On iOS it uses impact and notification haptics. If a phone has no
+    haptics, nothing breaks.
+  - All set fires only when the last ring closes, not when the app opens.
+
+  To check in the emulator:
+  1. Done: the circle fills, the card slides away, the others close the gap, and
+     the ring and number update.
+  2. Later: the card animates to the bottom.
+  3. Finish all 7 cards: the "All set" card appears. Then Start over brings the
+     cards back in one by one.
+  4. Check light and dark mode.
+
+  The Android emulator usually doesn't vibrate, so to feel the haptics you'd
+  need Expo Go on a real phone.
+
+  Let me know how it looks. Once you're happy, tell me to commit and I'll start
+  step 5, the Ask AI mechanic drawer.
+
+❯ Animations feel smooth, All set works in both themes.
+  One change - the checkmark shows twice on All set. Keep the one on the card,
+  I like it more.
+  In the ring center just keep the counter, "0 to do", same as before.
+  I will check
+
+● Reverting the ring centre to always show the counter. It keeps the fade-in
+  when the number changes, so "0 to do" fades in like the others.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The ring centre now always shows the counter, so on All set it reads "0 to do"
+  and the only ✓ is the one on the All set card. The number still fades in when
+  it changes, and "0" fades in the same way. The rest of step 4 is unchanged.
+
+  The change is only in ActivityRings.tsx (src/components/ActivityRings.tsx).
+  npx tsc --noEmit passes, and nothing is committed yet. Tell me when to commit,
+  and I'll start step 5, the Ask AI mechanic drawer.
+
+❯ Checked, looks right. Commit and go with step 5
+
+● Committing step 4 first:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Step 4 is committed as 2f4201b. The drawer includes a chart, so I'm loading
+  the dataviz guidance before designing it:
+
+● Skill(dataviz)
+  ⎿  Loaded skill
+
+● I'll read the guidance on bar marks, interaction and common mistakes:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● I'm tidying the chart's styling, including dropping tabular-nums from the
+  ring-centre number, and then checking the bottom-sheet API in the installed
+  source. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The bottom-sheet API checks out: the spring config, swipe-to-close, and the
+  onAnimate hook that I'll use for the close haptic. Next I'm running the
+  palette validator on the bar colour against both sheet backgrounds. · summary
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● The bar colour passes contrast in both themes, with each column still
+  labelled, named and showing its value on tap. I'm writing the chart next.
+  · summary
+
+● Write(src\components\CostChart.tsx)
+  ⎿  Wrote 122 lines to src\components\CostChart.tsx
+       1 import { useEffect, useState } from 'react';
+       2 import { Pressable, StyleSheet, Text, View } from 'react-native'
+         ;
+       3 import Animated, { useAnimatedStyle, useSharedValue, withDelay,
+         withSpring } from 'react-native-reanimated';
+       4 import Svg, { Line } from 'react-native-svg';
+       5
+       6 import { summarizeCosts, monthLabel } from '@/logic/costs';
+       7 import { formatMoney, formatNumber } from '@/logic/format';
+       8 import { useTheme, withAlpha } from '@/theme';
+     … +114 lines (ctrl+o to expand)
+
+● The chart needs a select haptic for tapping a column. Adding it, and giving
+  the plot a right margin so the average label has its own space:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Now the drawer and the button that opens it:
+
+● Write(src\components\MechanicSheet.tsx)
+  ⎿  Wrote 131 lines to src\components\MechanicSheet.tsx
+       1 import {
+       2   BottomSheetBackdrop,
+       3   type BottomSheetBackdropProps,
+       4   BottomSheetModal,
+       5   BottomSheetView,
+       6   useBottomSheetSpringConfigs,
+       7 } from '@gorhom/bottom-sheet';
+       8 import { type Ref, useCallback, useEffect, useImperativeHandle,
+         useRef, useState } from 'react';
+       9 import { BackHandler, Image, StyleSheet, Text, View } from 'reac
+     … +123 lines (~5 KB) (ctrl+o to expand)
+
+● Write(src\components\AskMechanicButton.tsx)
+  ⎿  Wrote 47 lines to src\components\AskMechanicButton.tsx
+       1 import { Pressable, StyleSheet, Text } from 'react-native';
+       2 import Animated, { FadeInDown } from 'react-native-reanimated';
+       3 import { useSafeAreaInsets } from 'react-native-safe-area-contex
+         t';
+       4
+       5 import { useTheme } from '@/theme';
+       6
+       7 /** Floating button at the bottom of the screen. */
+       8 export function AskMechanicButton({ onPress }: { onPress: () =>
+         void }) {
+     … +39 lines (ctrl+o to expand)
+
+  Ran 1 shell command (ctrl+o to expand)
+● The floating button sits above the bottom safe area, but the list's padding
+  ignores that inset, so the last card could end up hidden under it with gesture
+  navigation. I'm fixing the padding now. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Step 5, the Ask AI mechanic drawer, is written and npx tsc --noEmit passes.
+  Step 4 is committed as 2f4201b; step 5 isn't. This is the first time
+  bottom-sheet runs in the app, so whether it works with gesture-handler 3 is
+  confirmed only once you open the drawer.
+
+  Button (AskMechanicButton.tsx (src/components/AskMechanicButton.tsx))
+  - A blue pill, "✦ Ask AI mechanic", floating at the bottom of the screen. It
+    rises in after the cards when the app opens.
+  - I made the list's bottom space account for the navigation bar, so the button
+    never covers the last card.
+
+  Drawer (MechanicSheet.tsx (src/components/MechanicSheet.tsx))
+  - Opening: springs up with a small, calm overshoot and fires the open haptic.
+  - Closing: swipe down, tap the dark background, or press the Android back
+    button. The close haptic fires as soon as closing starts, whichever way it's
+    closed.
+  - Content: comes in one after another, 80 ms apart: the tip, then the car
+    photo, then the chart card. The chart bars grow last, one after another.
+  - Tip: a new random tip every time the drawer opens, never the same one twice
+    in a row.
+
+  Chart (CostChart.tsx (src/components/CostChart.tsx)), built with the dataviz
+  guidance
+  - Thin columns with rounded tops and a dashed average line. The average label
+    ("avg 518") sits to the right of the plot so it never overlaps a bar's
+    value.
+  - Only one value is shown at a time: the highest month (August, 1,240) by
+    default. Tapping another month moves the value there, highlights that column
+    and fires a light haptic. Each column has an accessible name, e.g. "Aug:
+    1,240 PLN".
+  - The bar colour passes the dataviz palette check in both themes.
+
+  Other changes
+  - haptics.ts (src/utils/haptics.ts): added a select haptic for tapping a
+    month.
+  - theme.ts (src/theme.ts): the "to do" number in the ring centre no longer
+    uses fixed-width digits, as the dataviz guidance recommends for big
+    standalone numbers. It may look slightly tighter.
+
+  To check in the emulator
+  1. The drawer springs open, swipes down to close, and closes on the dark
+     background and the back button.
+  2. Each open shows a different tip.
+  3. The elements and bars come in one after another.
+  4. Tapping a month moves the value label.
+  5. Both themes look right.
+  6. Nothing is cut off on your emulator's screen size. The content is about 560
+     px tall and doesn't scroll.
+
+  If bottom-sheet misbehaves at runtime (gesture warnings, swipe not working),
+  send me the error. The fallback is a drawer built with reanimated and
+  gesture-handler directly.
+
+❯ Drawer works: spring open, swipe down, backdrop tap and back button all close
+  it, tips change, chart taps work but 2 issues:
+  - terminal is flooded with [Reanimated] Dependencies should only be used on
+  the web warnings, please fix
+  - value labels overlap the avg dashed line for any bar close to the average,
+  e.g. Oct 410 and Dec 320. Instead of a label above the bar, show the selected
+  month and value in the chart header, like Apple Health
+    Don't commit yet.
+
+● Looking up where that warning comes from in the installed reanimated:
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● The warning only fires when a reanimated hook gets a dependency array on
+  native, and none of ours pass one. I'm checking bottom-sheet's calls next.
+  · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The warnings come from bottom-sheet 5.2.14, which passes dependency arrays to
+  reanimated hooks in about a dozen places; I'm checking whether a newer
+  bottom-sheet version fixes them. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● No newer version exists: 5.2.14 (May 2026) is the latest. Checking whether
+  LogBox.ignoreLogs also hides the message in the terminal or only in the in-app
+  overlay:
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● LogBox.ignoreLogs wouldn't help here: the warning goes to the terminal before
+  the ignore check runs. Reading reanimated's logger to see why warnOnce still
+  floods:
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● Each call site warns once, and bottom-sheet has about a dozen call sites with
+  dependency arrays, which is where the flood comes from. Checking how the
+  logger writes to the console:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The [Reanimated] warnings come from @gorhom/bottom-sheet 5.2.14 rather than
+  our code, so I'm silencing that one message in development only and
+  documenting when to remove the filter. · summary
+
+● Write(src\utils\knownWarnings.ts)
+  ⎿  Wrote 18 lines to src\utils\knownWarnings.ts
+      1 /**
+      2  * Hides known third-party warnings that we cannot fix in this re
+        po. Development only.
+      3  *
+      4  * @gorhom/bottom-sheet 5.2.14 (latest at the time of writing) pa
+        sses dependency arrays
+      5  * to Reanimated hooks. Reanimated 4 ignores them on native and w
+        arns once per call site,
+      6  * which floods the terminal. Behaviour is unaffected. Remove an
+        entry when the library
+     … +12 lines (ctrl+o to expand)
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Now I'm building the bar chart in Apple Health style: the header shows the
+  6-month total, tapping a month swaps in that month's amount and dims the other
+  bars, and the labels above the bars are gone so the average line stays clear.
+  · summary
+
+● Write(src\components\CostChart.tsx)
+  ⎿  Added 71 lines, removed 59 lines
+       1  import { useEffect, useState } from 'react';
+       2  import { Pressable, StyleSheet, Text, View } from 'react-native
+          ';
+       3 -import Animated, { useAnimatedStyle, useSharedValue, withDelay,
+         - withSpring } from 'react-native-reanimated';                  
+       3 +import Animated, { FadeIn, useAnimatedStyle, useSharedValue, wi
+         +thDelay, withSpring } from 'react-native-reanimated';          
+       4  import Svg, { Line } from 'react-native-svg';
+       5 
+       6 -import { summarizeCosts, monthLabel } from '@/logic/costs';    
+       7 -import { formatMoney, formatNumber } from '@/logic/format';    
+       6 +import { monthLabel, monthLongLabel, summarizeCosts } from '@/l
+         +ogic/costs';                                                   
+       7 +import { formatNumber } from '@/logic/format';                 
+       8  import { useTheme, withAlpha } from '@/theme';
+       9  import type { CostHistory } from '@/types';
+      10  import { haptics } from '@/utils/haptics';
+      11 
+      12  const PLOT_HEIGHT = 112;
+      13 -const LABEL_SPACE = 20;                                        
+      13 +/** Room above the tallest bar for its spring overshoot. */    
+      14 +const HEADROOM = 8;                                            
+      15  const BAR_WIDTH = 22;
+      16  const GUTTER = 44;
+      17 
+     ...
+       33  }
+       34 
+       35  interface Props {
+       36 +  title: string;                                              
+       37    history: CostHistory;
+       38    /** Delay before the bars start growing, so they follow the 
+           sheet's entrance. */
+       39    delay?: number;
+       40  }
+       41 
+       42  /**
+       41 - * Monthly costs as columns with a dashed average line.       
+       42 - * One value label at a time: the highest month by default, or
+          - the tapped one.                                              
+       43 + * Monthly costs as columns with a dashed average line. The he
+          +ader shows the total,                                         
+       44 + * or the tapped month (tap it again to go back), so no labels
+          + sit inside the plot.                                         
+       45   */
+       44 -export function CostChart({ history, delay = 0 }: Props) {    
+       46 +export function CostChart({ title, history, delay = 0 }: Props
+          +) {                                                           
+       47    const { colors, font, spacing } = useTheme();
+       48    const summary = summarizeCosts(history);
+       47 -  const [selected, setSelected] = useState(summary.maxMonth); 
+       49 +  const [selected, setSelected] = useState<string | null>(null
+          +);                                                            
+       50 +  const selectedMonth = history.months.find((m) => m.month ===
+          + selected);                                                   
+       51    const scale = summary.max > 0 ? PLOT_HEIGHT / summary.max :
+           0;
+       49 -  const averageY = PLOT_HEIGHT - summary.average * scale;     
+       52 +  const averageY = HEADROOM + PLOT_HEIGHT - summary.average * 
+          +scale;                                                        
+       53 
+       51 -  const select = (month: string) => {                         
+       52 -    if (month === selected) return;                           
+       54 +  const toggle = (month: string) => {                         
+       55      haptics.select();
+       54 -    setSelected(month);                                       
+       56 +    setSelected((current) => (current === month ? null : month
+          +));                                                           
+       57    };
+       58 
+       59    return (
+       58 -    <View>                                                    
+       59 -      <View style={styles.row}>                               
+       60 -        <View style={[styles.plot, { height: PLOT_HEIGHT + LAB
+          -EL_SPACE, borderBottomColor: colors.border }]}>               
+       61 -          {history.months.map((m, index) => {                 
+       62 -            const isSelected = m.month === selected;          
+       63 -            return (                                          
+       64 -              <Pressable                                      
+       65 -                key={m.month}                                 
+       66 -                onPress={() => select(m.month)}               
+       67 -                style={styles.column}                         
+       68 -                accessibilityRole="button"                    
+       69 -                accessibilityState={{ selected: isSelected }} 
+       70 -                accessibilityLabel={`${monthLabel(m.month)}: $
+          -{formatMoney(m.amount, history.currency)}`}                   
+       71 -              >                                               
+       72 -                {isSelected && (                              
+       73 -                  <Text style={[font.caption, styles.value, { 
+          -color: colors.text }]} numberOfLines={1}>                     
+       74 -                    {formatNumber(m.amount)}                  
+       75 -                  </Text>                                     
+       76 -                )}                                            
+       77 -                <Bar                                          
+       78 -                  height={m.amount * scale}                   
+       79 -                  delay={delay + index * 70}                  
+       80 -                  color={isSelected ? colors.primary : withAlp
+          -ha(colors.primary, 0.45)}                                     
+       81 -                />                                            
+       82 -              </Pressable>                                    
+       83 -            );                                                
+       84 -          })}                                                 
+       60 +    <View style={{ gap: spacing.md }}>                        
+       61 +      <View>                                                  
+       62 +        <Text style={[font.subheading, { color: colors.text }]
+          +}>{title}</Text>                                              
+       63 +        <Animated.View key={selected ?? 'total'} entering={Fad
+          +eIn.duration(200)}>                                           
+       64 +          <Text style={[font.caption, { color: colors.textMute
+          +d, marginTop: spacing.xs }]}>                                 
+       65 +            {selectedMonth ? monthLongLabel(selectedMonth.mont
+          +h) : 'Total, last 6 months · tap a month'}                    
+       66 +          </Text>                                             
+       67 +          <Text style={[font.number, { color: colors.text }]}>
+       68 +            {formatNumber(selectedMonth ? selectedMonth.amount
+          + : summary.total)}                                            
+       69 +            <Text style={[font.label, { color: colors.textMute
+          +d }]}> {history.currency}</Text>                              
+       70 +          </Text>                                             
+       71 +        </Animated.View>                                      
+       72 +      </View>                                                 
+       73 
+       86 -          {/* Average reference line, drawn over the bars. */}
+       87 -          <Svg style={[styles.average, { top: LABEL_SPACE + av
+          -erageY - 1 }]} height={2} width="100%">                       
+       88 -            <Line x1="0" y1="1" x2="100%" y2="1" stroke={color
+          -s.textMuted} strokeWidth={1.5} strokeDasharray="6 4" />       
+       89 -          </Svg>                                              
+       74 +      <View>                                                  
+       75 +        <View style={styles.row}>                             
+       76 +          <View style={[styles.plot, { height: HEADROOM + PLOT
+          +_HEIGHT, borderBottomColor: colors.border }]}>                
+       77 +            {history.months.map((m, index) => {               
+       78 +              const isSelected = m.month === selected;        
+       79 +              const dimmed = selected !== null && !isSelected;
+       80 +              return (                                        
+       81 +                <Pressable                                    
+       82 +                  key={m.month}                               
+       83 +                  onPress={() => toggle(m.month)}             
+       84 +                  style={styles.column}                       
+       85 +                  accessibilityRole="button"                  
+       86 +                  accessibilityState={{ selected: isSelected }
+          +}                                                             
+       87 +                  accessibilityLabel={`${monthLongLabel(m.mont
+          +h)}: ${formatNumber(m.amount)} ${history.currency}`}          
+       88 +                >                                             
+       89 +                  <Bar                                        
+       90 +                    height={m.amount * scale}                 
+       91 +                    delay={delay + index * 70}                
+       92 +                    color={dimmed ? withAlpha(colors.primary, 
+          +0.35) : colors.primary}                                       
+       93 +                  />                                          
+       94 +                </Pressable>                                  
+       95 +              );                                              
+       96 +            })}                                               
+       97 +                                                              
+       98 +            {/* Average reference line, drawn over the bars. *
+          +/}                                                            
+       99 +            <Svg style={[styles.average, { top: averageY - 1 }
+          +]} height={2} width="100%">                                   
+      100 +              <Line x1="0" y1="1" x2="100%" y2="1" stroke={col
+          +ors.textMuted} strokeWidth={1.5} strokeDasharray="6 4" />     
+      101 +            </Svg>                                            
+      102 +          </View>                                             
+      103 +                                                              
+      104 +          <View style={[styles.gutter, { top: averageY - 14 }]
+          +}>                                                            
+      105 +            <Text style={[font.caption, { color: colors.textMu
+          +ted }]}>avg</Text>                                            
+      106 +            <Text style={[font.caption, { color: colors.textMu
+          +ted }]}>{formatNumber(summary.average)}</Text>                
+      107 +          </View>                                             
+      108          </View>
+      109 
+       92 -        <View style={[styles.gutter, { top: LABEL_SPACE + aver
+          -ageY - 14 }]}>                                                
+       93 -          <Text style={[font.caption, { color: colors.textMute
+          -d }]}>avg</Text>                                              
+       94 -          <Text style={[font.caption, { color: colors.textMute
+          -d }]}>{formatNumber(summary.average)}</Text>                  
+      110 +        <View style={[styles.months, { marginTop: spacing.xs, 
+          +marginRight: GUTTER }]}>                                      
+      111 +          {history.months.map((m) => (                        
+      112 +            <Text                                             
+      113 +              key={m.month}                                   
+      114 +              style={[font.caption, styles.month, { color: m.m
+          +onth === selected ? colors.text : colors.textMuted }]}        
+      115 +            >                                                 
+      116 +              {monthLabel(m.month)}                           
+      117 +            </Text>                                           
+      118 +          ))}                                                 
+      119          </View>
+      120        </View>
+       97 -                                                              
+       98 -      <View style={[styles.months, { marginTop: spacing.xs, ma
+          -rginRight: GUTTER }]}>                                        
+       99 -        {history.months.map((m) => (                          
+      100 -          <Text                                               
+      101 -            key={m.month}                                     
+      102 -            style={[font.caption, styles.month, { color: m.mon
+          -th === selected ? colors.text : colors.textMuted }]}          
+      103 -          >                                                   
+      104 -            {monthLabel(m.month)}                             
+      105 -          </Text>                                             
+      106 -        ))}                                                   
+      107 -      </View>                                                 
+      121      </View>
+      122    );
+      123  }
+     ...
+      126    row: { flexDirection: 'row' },
+      127    plot: { flex: 1, flexDirection: 'row', marginRight: GUTTER,
+           borderBottomWidth: StyleSheet.hairlineWidth },
+      128    column: { flex: 1, alignItems: 'center', justifyContent: 'fl
+           ex-end' },
+      116 -  value: { marginBottom: 4 },                                 
+      129    bar: { width: BAR_WIDTH, borderTopLeftRadius: 4, borderTopRi
+           ghtRadius: 4 },
+      130    average: { position: 'absolute', left: 0, right: 0, pointerE
+           vents: 'none' },
+      119 -  gutter: { position: 'absolute', right: 0, width: GUTTER - 6,
+          - alignItems: 'flex-start' },                                  
+      131 +  gutter: { position: 'absolute', right: 0, width: GUTTER - 6 
+          +},                                                            
+      132    months: { flexDirection: 'row' },
+      133    month: { flex: 1, textAlign: 'center' },
+      134  });
+
+● Updating the drawer to pass the title in and drop its old subtitle:
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● I fixed the chart labels and hid the Reanimated warnings. npx tsc --noEmit and
+  the logic check script both pass. I haven't seen it on the emulator, and
+  nothing is committed.
+
+  The warnings come from bottom-sheet, not our code. @gorhom/bottom-sheet
+  5.2.14, the latest version on npm, passes dependency arrays to reanimated
+  hooks in about a dozen places. Reanimated 4.7 ignores them on native and warns
+  once for each place. The drawer itself works correctly.
+
+  I didn't remove the cause, because it's inside the library. Instead I hide
+  that one message in development only: knownWarnings.ts
+  (src/utils/knownWarnings.ts), loaded first in _layout.tsx
+  (src/app/_layout.tsx). The comment says why it's there and when to remove it.
+  - Trade-off: if our own code ever made the same mistake, that warning would be
+    hidden too.
+  - Rejected: turning off all reanimated warnings, which would also hide useful
+    ones.
+  - The precise alternative is patching bottom-sheet's source with
+    patch-package, which adds a dependency and a postinstall step. I can do that
+    instead if you prefer.
+  - Hiding it in the in-app warning overlay instead (LogBox.ignoreLogs) wouldn't
+    help: React Native still prints the message to the terminal.
+
+  The chart header now works like Apple Health (CostChart.tsx
+  (src/components/CostChart.tsx))
+  Maintenance costs
+  Total, last 6 months · tap a month      →  tap Oct  →   October 2026
+  3,105 PLN                                                410 PLN
+  - Default: the header shows the 6-month total, with all bars at full colour.
+  - Tapping a month: the header shows that month and its amount, the other bars
+    dim, and the month name below the bar darkens. Tapping it again goes back to
+    the total. Each change fades in and fires the light select haptic.
+  - Overlap: there are no labels in the plot any more, so nothing can overlap
+    the average line. The average stays labelled to the right of the line.
+  - Supporting changes: I added monthLongLabel to costs.ts (src/logic/costs.ts)
+    for "October 2026". The chart now draws its own title, so MechanicSheet.tsx
+    (src/components/MechanicSheet.tsx) lost its subtitle.
+
+  To check: after a reload the terminal should be clear of those Reanimated
+  warnings, and other warnings should still show. Tap Oct and Dec to confirm the
+  header changes and nothing touches the dashed line.
+
+❯ Terminal is clean now and the chart header works, nothing overlaps. And yes,
+  I agree with hiding just that one warning, no need for patch-package. Commit.
+  What's left from the plan is polish, lets look at that next
+
+● Committing step 5:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Step 5 is committed as 525ab5e. To scope the polish step I'm checking the
+  project for config problems, unused code and leftovers:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Step 5 is committed as 525ab5e. npx expo-doctor passes all 20 checks, and npx
+  tsc --noEmit passes.
+
+  Here's what I'd do for polish, in order of value for the reviewers:
+
+  1. README. There isn't one, and it's the first thing reviewers open. It would
+     cover:
+     - how to run the app;
+     - how each requirement of the task maps to the app;
+     - the file structure;
+     - the decisions worth explaining: fixed today date, documents sorted first,
+       the hidden bottom-sheet warning, Android haptics engine, local JSON
+       instead of a backend.
+  2. Drawer on small screens and large text. The drawer content is about 560 px
+     and doesn't scroll, so it could be cut off on a small phone or with large
+     system text. Switching to bottom-sheet's scroll view fixes that, and
+     swipe-to-close still works from the top.
+  3. Small fixes:
+     - remove formatMoney, which has been unused since the chart change;
+     - ignore taps on Ask AI mechanic while the drawer is already open (a double
+       tap currently fires two haptics and changes the tip twice);
+     - set the app name in app.json to something readable like "Autofixer
+       Driver" instead of autofixer-driver-app.
+  4. Logic check script in the repo, optional. The script I've been running from
+     the scratchpad would become npm run check:logic, so reviewers can see the
+     logic is tested. It's plain Node with no test framework.
+  5. Icons, optional, which I'd skip. It means adding @expo/vector-icons, and
+     the design reads well without them.
+
+  My recommendation is 1–3, which is little code. Add 4 if you have time to
+  spare in your 2 hours.
+
+  Which of these should I do?
+
+❯ Do 2, 3 and 4, skip icons. README last so it describes the final state. In
+  READMe also add:
+  - where each haptic fires, since it can't be felt on the emulator
+  - what I'd do next: real AI mechanic with LLM and tool use over the car data,
+  link from a card to the matching part in the marketplace, push reminders
+  before due dates and persisting state, loading car data by VIN
+    Don't commit until I check
+
+● Starting with the drawer (item 2): a scroll view, plus a top inset so a tall
+  drawer never goes under the status bar.
+
+  Read 1 file, ran 2 shell commands (ctrl+o to expand)
+
+● BottomSheetScrollView and topInset are both available. Applying item 2 plus
+  the double-tap guard from item 3:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● I'm moving the logic checks into the repo as a Node test with no framework: a
+  small tsconfig compiles to a gitignored folder, and node --test runs against
+  that output. · summary
+
+● Write(scripts\tsconfig.check.json)
+  ⎿  Wrote 16 lines to scripts\tsconfig.check.json
+       1 {
+       2   "//": "Compiles the pure logic and data (no React Native) for
+         scripts/check-logic.test.js.",
+       3   "compilerOptions": {
+       4     "strict": true,
+       5     "target": "ES2022",
+       6     "module": "nodenext",
+       7     "moduleResolution": "nodenext",
+       8     "resolveJsonModule": true,
+       9     "esModuleInterop": true,
+     … +7 lines (ctrl+o to expand)
+● Write(scripts\check-logic.test.js)
+  ⎿  Wrote 125 lines to scripts\check-logic.test.js
+       1 // Checks the pure logic against the real demo data. Run with: n
+         pm run check:logic
+       2 const assert = require('node:assert/strict');
+       3 const { describe, test } = require('node:test');
+       4 const path = require('node:path');
+       5
+       6 const build = path.join(__dirname, '..', '.check-build');
+       7 const { vehicle, categories, reminders, tips, costHistory } = re
+         quire(`${build}/data/index.js`);
+       8 const { daysBetween } = require(`${build}/logic/status.js`);
+     … +117 lines (ctrl+o to expand)
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● All 13 tests pass. The main typecheck might now pick up the compiled
+  .check-build/ folder, since the base config allows JS files. Checking:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The typecheck only reads the test file and skips .check-build/. Now the
+  README, written last so it describes the final state:
+
+● Write(README.md)
+  ⎿  Wrote 93 lines to README.md
+       1 # Autofixer Driver: car reminders
+       2
+       3 A small Expo app for drivers. It keeps track of documents, servi
+         ce and parts, so nothing about the car is forgotten. Everything
+         runs on local JSON data, with no backend.
+       4
+       5 The car is a Škoda Octavia 1.5 TSI (2018) with 118,400 km. Due d
+         ates are calculated against a fixed "today" (2026-12-14, set in
+         `src/data/vehicle.json`), so the demo always looks the same.
+       6
+     … +87 lines (ctrl+o to expand)
+
+● Checking the README's haptics table against the code, then running the final
+  checks:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Items 2, 3 and 4 and the README are done. npm run typecheck passes, and all 13
+  tests in npm run check:logic pass. The README's haptics table matches the
+  code. I haven't seen the drawer change on the emulator, and nothing is
+  committed.
+
+  2. Drawer on small screens (MechanicSheet.tsx
+  (src/components/MechanicSheet.tsx))
+  - The drawer content now scrolls if it's too tall (small screen or large
+    system text), and stops below the status bar.
+  - On a normal screen it should look and behave exactly as before.
+    Swipe-to-close still works when the content is scrolled to the top.
+
+  3. Small fixes
+  - Double tap: Ask AI mechanic now ignores taps while the drawer is already
+    open, so a double tap gives one haptic and one tip.
+  - Unused code: removed formatMoney.
+  - App name: app.json name is now "Autofixer Driver". The slug is unchanged, so
+    Expo Go doesn't see it as a new project.
+
+  4. Logic tests (scripts/check-logic.test.js)
+  - npm run check:logic compiles the logic and data with
+    scripts/tsconfig.check.json, then runs the 13 tests with Node's built-in
+    test runner. No new dependencies.
+  - The compiled output goes to .check-build/, which is in .gitignore.
+  - I also added npm run typecheck (tsc --noEmit).
+
+  README (README.md), written for the Autofixer reviewers. It covers:
+  - how to run the app and the checks;
+  - a table mapping each task requirement to how it's done;
+  - when an item counts as due soon or overdue, and why documents come first;
+  - where each haptic fires, with the iOS and Android haptic used for each;
+  - the file structure;
+  - the decisions and trade-offs: fixed today date, Done not calculating the
+    next due date, the hidden warning, no icons, tips from local JSON;
+  - your four next steps: a real AI mechanic using an LLM with tool use over the
+    car data, a link from a card to the matching part on the marketplace, push
+    reminders and saved state, and loading the car by VIN.
+
+  The README says plainly that the tips come from local JSON and "AI mechanic"
+  is the concept, so reviewers don't expect a real model.
+
+  To check:
+  1. Open the drawer and confirm it looks the same as before.
+  2. Double-tap Ask AI mechanic and check it opens once.
+  3. Switch the emulator to the largest font size and check the drawer scrolls.
+  4. The new app name shows only where Expo Go displays the project name.
+
+❯ Two issues:
+  - after closing the drawer the Ask AI mechanic button doesn't respond for a
+  moment, no matter how many times I tap. looks like the double tap guard
+  resets only after the close animation ends. it should be tappable as soon as
+  the drawer starts closing
+  - with the largest font size the home screen breaks: greeting wraps, the km
+  chip overflows, ring legend wraps "OK" to a new line, "avg 518" breaks letter
+  by letter. limit font scaling on tight elements like chips, legend and chart
+  labels, let main text scale
+    Don't commit yet.
+
+● For the first issue: the guard is cleared only in onDismiss, which fires after
+  the close animation ends. Moving the reset to when closing starts is easy,
+  but then you can tap Open while the drawer is still closing. Checking what
+  bottom-sheet's present() does in that state:
+
+  Ran 3 shell commands (ctrl+o to expand)
+
+● A present() call during a back-button close gets silently dropped, so I'm
+  queuing taps during closing instead: the haptic fires at once and the drawer
+  opens with a new tip once the close finishes. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● I'm adding two font-scale caps to the theme, 1.2× for chips, legend, labels
+  and pills and 1.4× for the greeting and floating button, then checking the
+  affected parts. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Applying the size caps and tightening the legend so it fits on one line, with
+  a shrink-to-fit fallback. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The README's "Decisions" section should mention the font-scaling rule, so I'm
+  adding a line:
+
+● Update(README.md)
+  ⎿  Added 1 line
+      82  - **Fixed "today" date.** It's in the data, so the statuses are
+           the same on any day. The greeting uses the phone's real clock.
+      83  - **Done just marks the item as ok.** It doesn't calculate the
+          next due date. In a real app, Done would set the next due date
+          from the service interval.
+      84  - **One hidden warning.** `@gorhom/bottom-sheet` 5.2.14, the la
+          test version, passes dependency arrays to Reanimated hooks. Rea
+          nimated 4 ignores them on native and warns once for each call s
+          ite. `src/utils/knownWarnings.ts` hides exactly that message, i
+          n development only. Nothing else is filtered. Remove it once th
+          e library is fixed.
+      85 +- **Font scaling.** Body text, card titles and the tip scale wi
+         +th the system font size. Elements with a fixed width are capped
+         + at 1.2× (`maxFontScale` in `theme.ts`): the mileage chip, ring
+         + legend, ring centre, chart labels and the Later pill. The gree
+         +ting and the floating button are capped at 1.4×. The drawer scr
+         +olls when its content is taller than the screen.               
+      86  - **No icons.** I didn't add `@expo/vector-icons`. Urgency is s
+          hown by the coloured stripe and the reason text, and the check
+          circle is in the category colour, so it matches the ring it fil
+          ls.
+      87  - **The tips are local.** They come from `tips.json`. "AI mecha
+          nic" is the concept the drawer is built for; see the next steps
+           below.
+      88 
+
+● I fixed both issues. npm run typecheck passes and all 13 logic tests pass. I
+  haven't seen either change on the emulator, and nothing is committed.
+
+  1. Button not responding after closing
+  You were right: the guard was cleared only after the close animation ended.
+  Clearing it when closing starts isn't enough on its own. bottom-sheet ignores
+  present() while a back-button close is running, and during a swipe or backdrop
+  close it would reverse the drawer with the old tip still showing.
+
+  So a tap during closing is now queued (MechanicSheet.tsx
+  (src/components/MechanicSheet.tsx)):
+  - the button is tappable as soon as closing starts;
+  - a tap fires the open haptic immediately;
+  - the drawer opens again with a new tip as soon as the close finishes, a few
+    hundred ms later;
+  - extra taps in that window do nothing, so there's still only one haptic and
+    one reopen.
+
+  2. Largest font size
+  Two limits in theme.ts (src/theme.ts) (maxFontScale): tight is 1.2× and
+  heading is 1.4×. Everything else, like card titles, reasons, the tip text and
+  the All set text, scales freely.
+
+  ┌────────────────┬────────────────────────────────────────────────────────┐
+  │    Element     │                          Fix                           │
+  ├────────────────┼────────────────────────────────────────────────────────┤
+  │ Greeting       │ capped at 1.4×                                         │
+  ├────────────────┼────────────────────────────────────────────────────────┤
+  │                │ capped at 1.2×, one line. If it doesn't fit next to    │
+  │ km chip        │ the greeting, it moves to its own line instead of      │
+  │                │ overflowing.                                           │
+  ├────────────────┼────────────────────────────────────────────────────────┤
+  │                │ capped at 1.2×, one line. Shorter text ("33% · 1 of 3  │
+  │ Ring legend    │ OK") and a smaller gap to the rings give it more room. │
+  │                │  If it's still too wide, it shrinks to fit.            │
+  ├────────────────┼────────────────────────────────────────────────────────┤
+  │ Ring centre "7 │ capped at 1.2× so it stays inside the inner ring       │
+  │  to do"        │                                                        │
+  ├────────────────┼────────────────────────────────────────────────────────┤
+  │ Chart "avg     │ capped at 1.2×, one line each, so they can no longer   │
+  │ 518" and       │ break letter by letter                                 │
+  │ months         │                                                        │
+  ├────────────────┼────────────────────────────────────────────────────────┤
+  │ Later pill,    │ capped at 1.2×                                         │
+  │ overdue count  │                                                        │
+  ├────────────────┼────────────────────────────────────────────────────────┤
+  │ "Needs         │ scales freely, and wraps instead of pushing the        │
+  │ attention"     │ overdue count off screen                               │
+  ├────────────────┼────────────────────────────────────────────────────────┤
+  │ Ask AI         │                                                        │
+  │ mechanic       │ capped at 1.4×, since it floats over the list          │
+  │ button         │                                                        │
+  └────────────────┴────────────────────────────────────────────────────────┘
+
+  One extra change: the % in the ring legend is now in the normal text colour
+  instead of the ring colour. The dataviz guidance says text shouldn't use chart
+  colours, and the light pink was hard to read. The coloured dot still links
+  each line to its ring.
+
+  The README's "Decisions" section now has a line describing these font-scaling
+  limits.
+
+  To check:
+  1. Close the drawer by swiping and by the back button, and tap the button
+     right away. It should reopen right after the close, with a different tip.
+  2. Set the emulator to the largest font size. Check the header, ring legend,
+     chart labels and cards, then reset the font size.
+
+❯ <ide_selection>The user selected the lines 1 to 94 from
+  c:\Users\pc\autofixer-driver-app\README.md:
+  # Autofixer Driver: car reminders
+
+  A small Expo app for drivers. It keeps track of documents, service and parts,
+  so nothing about the car is forgotten. Everything runs on local JSON data,
+  with no backend.
+
+  The car is a Škoda Octavia 1.5 TSI (2018) with 118,400 km. Due dates are
+  calculated against a fixed "today" (2026-12-14, set in
+  `src/data/vehicle.json`), so the demo always looks the same.
+
+  ## Running it
+
+  ```bash
+  npm install
+  npx expo start        # then open in Expo Go (Android or iOS)
+  ```
+
+  Built with Expo SDK 58 and React Native 0.88. It runs in Expo Go with no
+  development build: every native module used is included in Expo Go.
+
+  ```bash
+  npm run typecheck     # tsc --noEmit
+  npm run check:logic   # tests for the pure logic, run against the real demo
+  data
+  ```
+
+  ## What the Home screen does
+
+  | Requirement | How it is done |
+  |---|---|
+  | State depends on data | Each item's status (overdue, due soon, ok) is
+  calculated from its due date, km left or wear %. When every ring is closed,
+  the list is replaced by an **All set** card. |
+  | Cards from data | The "Needs attention" list is built from
+  `reminders.json`. It is sorted by status, then legal documents first, then
+  how urgent the item is. Snoozed cards go at the bottom. |
+  | Interaction changes the screen | **Done** (the circle) fills that
+  category's ring and removes the card. **Later** moves the card to the bottom
+  as snoozed. **Start over** on the All set card resets the demo. |
+  | Drawer with random text, image and chart | **Ask AI mechanic** opens a
+  bottom sheet with a random tip (never the same one twice in a row),
+  `assets/images/car.jpg`, and a bar chart of the last 6 months of costs. |
+  | Spring open, swipe down to close | `@gorhom/bottom-sheet` with a spring
+  config. It also closes on a tap on the backdrop or the Android back button. |
+  | Animated entrance | The header, rings, cards and the button come in one
+  after another. In the drawer, the tip, photo and chart come in one after
+  another, then the bars grow. |
+  | Haptics | `expo-haptics`, see the table below. |
+
+  The header greets the driver by time of day and shows the car and mileage.
+  Three rings, styled like Apple's Activity rings, show the share of items that
+  are ok in each category: Documents, Service and Parts. The number of items
+  left is shown in the centre.
+
+  The chart header shows the 6-month total. Tapping a month shows that month's
+  amount instead, in the style of Apple Health, and tapping it again goes back
+  to the total. A dashed line marks the monthly average.
+
+  ### When an item needs attention
+
+  | Tracked by | Due soon | Overdue |
+  |---|---|---|
+  | Due date | 30 days or less | date has passed |
+  | Odometer | 1,000 km or less | km has passed |
+  | Wear | 70% or more | 90% or more |
+
+  An item tracked both by date and by km (oil, annual service) takes whichever
+  is more urgent. Within the same status, documents come first. OC insurance
+  that is 6 days overdue matters more than brake fluid that is 24 days overdue,
+  because driving without it is illegal.
+
+  ## Haptics
+
+  Haptics can't be felt on the Android emulator, so here is where each one
+  fires. All of them are in `src/utils/haptics.ts`. On Android they use
+  `performAndroidHapticsAsync`, the system haptics engine with no VIBRATE
+  permission needed, instead of the plain vibrator.
+
+  | Event | Where | iOS | Android |
+  |---|---|---|---|
+  | Item done | tap the circle on a card | impact, medium | `Confirm` |
+  | Item snoozed | tap **Later** | selection | `Context_Click` |
+  | All set | the moment the last ring closes, not on app open | notification,
+  success | `Long_Press` |
+  | Start over | **Start over** on the All set card | impact, light |
+  `Toggle_Off` |
+  | Drawer opens | tap **Ask AI mechanic** | impact, medium | `Virtual_Key` |
+  | Drawer closes | as soon as closing starts: swipe, backdrop tap or back
+  button | impact, light | `Gesture_End` |
+  | Month selected | tap a month in the chart | selection | `Segment_Tick` |
+
+  ## Structure
+
+  ```
+  src/
+    app/                  Expo Router: _layout.tsx (providers), index.tsx
+  (Home)
+    components/           Header, ActivityRings, ReminderCard, AllSet,
+                          AskMechanicButton, MechanicSheet, CostChart
+    data/                 vehicle, reminders, tips, costs, categories (JSON) +
+  typed index.ts
+    hooks/useReminders.ts connects the logic to React
+    logic/                pure functions, no React: status, reminders (reducer
+  + sorting),
+                          rings, tips, greeting, costs, format
+    utils/                haptics, knownWarnings
+    theme.ts              light and dark colours, spacing, text styles; follows
+  the system setting
+    types.ts
+  scripts/                logic tests (node:test) and the tsconfig that builds
+  them
+  ```
+
+  All the logic in `src/logic` is plain functions with no React or React Native
+  imports. Because of that, `npm run check:logic` can compile it with `tsc`
+  and test it in plain Node, with no test framework.
+
+  ## Decisions and trade-offs
+
+  - **Fixed "today" date.** It's in the data, so the statuses are the same on
+  any day. The greeting uses the phone's real clock.
+  - **Done just marks the item as ok.** It doesn't calculate the next due date.
+  In a real app, Done would set the next due date from the service interval.
+  - **One hidden warning.** `@gorhom/bottom-sheet` 5.2.14, the latest version,
+  passes dependency arrays to Reanimated hooks. Reanimated 4 ignores them on
+  native and warns once for each call site. `src/utils/knownWarnings.ts` hides
+  exactly that message, in development only. Nothing else is filtered. Remove
+  it once the library is fixed.
+  - **Font scaling.** Body text, card titles and the tip scale with the system
+  font size. Elements with a fixed width are capped at 1.2× (`maxFontScale` in
+  `theme.ts`): the mileage chip, ring legend, ring centre, chart labels and the
+  Later pill. The greeting and the floating button are capped at 1.4×. The
+  drawer scrolls when its content is taller than the screen.
+  - **No icons.** I didn't add `@expo/vector-icons`. Urgency is shown by the
+  coloured stripe and the reason text, and the check circle is in the category
+  colour, so it matches the ring it fills.
+  - **The tips are local.** They come from `tips.json`. "AI mechanic" is the
+  concept the drawer is built for; see the next steps below.
+
+  ## What I'd do next
+
+  - **A real AI mechanic.** An LLM with tool use over the car's data:
+  reminders, mileage, service history and costs. The driver could ask "can I
+  wait with the brake pads until spring?" and get an answer grounded in their
+  own car.
+  - **A link from a card to the matching part on the marketplace.** For
+  example, "Brake pads, 78% worn" would open pads that fit this exact car, so a
+  reminder leads straight to an order.
+  - **Push reminders before due dates, and saved state.** Local notifications a
+  set time before each due date or km limit. Done and Later would be saved so
+  they survive an app restart.
+  - **Loading the car by VIN.** The model, engine and the right service
+  intervals and parts would come from the VIN, not hand-written JSON.
+
+
+  This may or may not be related to the current task.</ide_selection>
+
+❯ Both work. Reopen after close is fine, large font looks ok now
+  Now about READMe
+  README is good. Three changes:
+  - in Running it add emulator steps: start an Android emulator from Android
+  Studio, npx expo start, press a
+  - add a line that I tested it on the Android emulator, Android 17, in Expo
+  Go, iOS not tested
+  - add a short "How I worked with AI" section: built with Claude Code in VS
+  Code, step by step from a plan, I checked every step on the emulator and
+  asked for fixes, full session export in docs/ai-session.md
+    Then commit and push.
+
+● Making the three README edits:
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● The checks block now follows the "Tested on" line without a heading, so I'm
+  adding a label. Then I'll commit and push:
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● I made the three README changes, committed everything as 6450f11 and pushed to
+  origin/main. The push included all 6 commits since the template
+  (c05cd67..6450f11). npm run typecheck passes and all 13 logic tests pass.
+
+  README changes:
+  - Running it: numbered emulator steps. Start an emulator from Android Studio's
+    Device Manager, run npm install and npx expo start, then press a. I added
+    that Expo CLI offers to install Expo Go on the emulator the first time, and
+    a line for phones (scan the QR code). The check commands now have a
+    "Checks:" label.
+  - Tested on: Android emulator, Android 17, in Expo Go. iOS has not been
+    tested.
+  - How I worked with AI: built with Claude Code in VS Code, step by step from
+    an agreed plan, every step checked on the emulator. It names three fixes you
+    asked for: compact cards, chart labels overlapping the average line, and
+    the largest font size. It links to docs/ai-session.md.
+
+  docs/ai-session.md doesn't exist yet, so the README link is broken on GitHub
+  until you add the session export there and push it.

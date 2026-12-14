@@ -101,7 +101,7 @@ All the logic in `src/logic` is plain functions with no React or React Native im
 
 ## How I worked with AI
 
-I built this with Claude Code in VS Code. We agreed a plan first, then went through it one step at a time. I checked every step on the emulator and asked for fixes before moving on: for example, more compact cards, chart labels that overlapped the average line, and the layout at the largest font size. The full session export is in [docs/ai-session.md](docs/ai-session.md).
+I built this with Claude Code in VS Code. We agreed a plan first, then went through it one step at a time. I checked every step on the emulator and asked for fixes before moving on: for example, more compact cards, chart labels that overlapped the average line, and the layout at the largest font size. The full session export is in [docs/ai-session.txt](docs/ai-session.txt).
 
 ## What I'd do next
 

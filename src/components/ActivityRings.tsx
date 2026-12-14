@@ -1,6 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Animated, { Easing, useAnimatedProps, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import Animated, {
+  Easing,
+  FadeIn,
+  useAnimatedProps,
+  useSharedValue,
+  withDelay,
+  withTiming,
+} from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 
 import { useTheme } from '@/theme';
@@ -88,8 +95,11 @@ export function ActivityRings({ rings, remaining }: Props) {
           ))}
         </Svg>
         <View style={styles.center}>
-          <Text style={[font.number, { color: colors.text }]}>{remaining}</Text>
-          <Text style={[font.caption, { color: colors.textMuted, marginTop: -2 }]}>to do</Text>
+          {/* Keyed by the count so each change fades the new number in. */}
+          <Animated.View key={remaining} entering={FadeIn.duration(250)} style={styles.centerContent}>
+            <Text style={[font.number, { color: colors.text }]}>{remaining}</Text>
+            <Text style={[font.caption, { color: colors.textMuted, marginTop: -2 }]}>to do</Text>
+          </Animated.View>
         </View>
       </View>
 
@@ -121,6 +131,7 @@ const styles = StyleSheet.create({
   },
   rings: { width: SIZE, height: SIZE },
   center: { ...StyleSheet.absoluteFill, pointerEvents: 'none', alignItems: 'center', justifyContent: 'center' },
+  centerContent: { alignItems: 'center' },
   // Start the stroke at 12 o'clock.
   svg: { transform: [{ rotate: '-90deg' }] },
   legend: { flex: 1 },

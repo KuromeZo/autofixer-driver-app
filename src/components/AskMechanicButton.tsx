@@ -6,7 +6,7 @@ import { useTheme } from '@/theme';
 
 /** Floating button at the bottom of the screen. */
 export function AskMechanicButton({ onPress }: { onPress: () => void }) {
-  const { colors, font, radius, spacing } = useTheme();
+  const { colors, font, radius, spacing, maxFontScale } = useTheme();
   const insets = useSafeAreaInsets();
 
   return (
@@ -28,7 +28,9 @@ export function AskMechanicButton({ onPress }: { onPress: () => void }) {
           },
         ]}
       >
-        <Text style={[font.subheading, { color: colors.onPrimary }]}>✦ Ask AI mechanic</Text>
+        <Text style={[font.subheading, { color: colors.onPrimary }]} maxFontSizeMultiplier={maxFontScale.heading}>
+          ✦ Ask AI mechanic
+        </Text>
       </Pressable>
     </Animated.View>
   );

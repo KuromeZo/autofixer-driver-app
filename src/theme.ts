@@ -35,6 +35,11 @@ const dark: Colors = {
 const shared = {
   spacing: { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 },
   radius: { sm: 8, md: 14, lg: 20, pill: 999 },
+  /**
+   * Caps for system font scaling (maxFontSizeMultiplier). Body text scales freely;
+   * elements with a fixed width (chips, legend, chart labels) and big headings are capped.
+   */
+  maxFontScale: { tight: 1.2, heading: 1.4 },
   font: {
     title: { fontSize: 26, fontWeight: '700' },
     heading: { fontSize: 18, fontWeight: '700' },

@@ -9,7 +9,3 @@ export function formatNumber(value: number): string {
 export function plural(count: number, noun: string): string {
   return `${formatNumber(count)} ${noun}${Math.abs(count) === 1 ? '' : 's'}`;
 }
-
-export function formatMoney(amount: number, currency: string): string {
-  return `${formatNumber(amount)} ${currency}`;
-}

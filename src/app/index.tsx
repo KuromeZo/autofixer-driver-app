@@ -21,7 +21,7 @@ const BUTTON_CLEARANCE = 96;
 const cardLayout = LinearTransition.springify().dampingRatio(0.85);
 
 export default function HomeScreen() {
-  const { colors, font, spacing } = useTheme();
+  const { colors, font, spacing, maxFontScale } = useTheme();
   const insets = useSafeAreaInsets();
   const { items, rings, allSet, done, snooze, reset } = useReminders();
   const mechanicSheet = useRef<MechanicSheetHandle>(null);
@@ -54,8 +54,11 @@ export default function HomeScreen() {
         ) : (
           <View style={{ gap: spacing.sm }}>
             <Animated.View entering={FadeIn.delay(250)} exiting={FadeOut.duration(150)} style={styles.sectionHeader}>
-              <Text style={[font.heading, { color: colors.text }]}>Needs attention</Text>
-              <Text style={[font.label, { color: overdueCount > 0 ? colors.status.overdue : colors.textMuted }]}>
+              <Text style={[font.heading, styles.sectionTitle, { color: colors.text }]}>Needs attention</Text>
+              <Text
+                style={[font.label, { color: overdueCount > 0 ? colors.status.overdue : colors.textMuted }]}
+                maxFontSizeMultiplier={maxFontScale.tight}
+              >
                 {overdueCount > 0 ? `${overdueCount} overdue` : `${items.length} upcoming`}
               </Text>
             </Animated.View>
@@ -82,5 +85,6 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  sectionHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 4 },
+  sectionHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 4 },
+  sectionTitle: { flexShrink: 1 },
 });

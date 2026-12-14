@@ -2,7 +2,7 @@ import {
   BottomSheetBackdrop,
   type BottomSheetBackdropProps,
   BottomSheetModal,
-  BottomSheetView,
+  BottomSheetScrollView,
   useBottomSheetSpringConfigs,
 } from '@gorhom/bottom-sheet';
 import { type Ref, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
@@ -33,20 +33,35 @@ export function MechanicSheet({ ref }: { ref: Ref<MechanicSheetHandle> }) {
   const modalRef = useRef<BottomSheetModal>(null);
   const [tip, setTip] = useState<Tip | null>(null);
   const [isOpen, setIsOpen] = useState(false);
+  // Refs, not state: they must update synchronously between quick taps.
+  const phase = useRef<'closed' | 'open' | 'closing'>('closed');
+  // A tap while the sheet is closing reopens it as soon as the close finishes,
+  // since bottom-sheet ignores present() during a forced close.
+  const reopenAfterClose = useRef(false);
 
   // Slightly underdamped: a visible but calm overshoot on open.
   const springConfig = useBottomSheetSpringConfigs({ damping: 20, stiffness: 190, mass: 1 });
+
+  const present = useCallback(() => {
+    phase.current = 'open';
+    setTip((previous) => pickTip(tips, previous?.id ?? null));
+    modalRef.current?.present();
+  }, []);
 
   useImperativeHandle(
     ref,
     () => ({
       open: () => {
-        setTip((previous) => pickTip(tips, previous?.id ?? null));
+        if (phase.current === 'open' || reopenAfterClose.current) return;
         haptics.open();
-        modalRef.current?.present();
+        if (phase.current === 'closing') {
+          reopenAfterClose.current = true;
+          return;
+        }
+        present();
       },
     }),
-    [],
+    [present],
   );
 
   // Android back button closes the sheet instead of leaving the app.
@@ -61,8 +76,21 @@ export function MechanicSheet({ ref }: { ref: Ref<MechanicSheetHandle> }) {
 
   // Fires as soon as closing starts: swipe down, backdrop tap or back button.
   const handleAnimate = useCallback((fromIndex: number, toIndex: number) => {
-    if (fromIndex >= 0 && toIndex === -1) haptics.close();
+    if (fromIndex >= 0 && toIndex === -1) {
+      phase.current = 'closing';
+      haptics.close();
+    }
   }, []);
+
+  const handleDismiss = useCallback(() => {
+    setIsOpen(false);
+    if (reopenAfterClose.current) {
+      reopenAfterClose.current = false;
+      present();
+    } else {
+      phase.current = 'closed';
+    }
+  }, [present]);
 
   const renderBackdrop = useCallback(
     (props: BottomSheetBackdropProps) => (
@@ -79,12 +107,21 @@ export function MechanicSheet({ ref }: { ref: Ref<MechanicSheetHandle> }) {
       backdropComponent={renderBackdrop}
       onAnimate={handleAnimate}
       onChange={(index) => setIsOpen(index >= 0)}
-      onDismiss={() => setIsOpen(false)}
+      onDismiss={handleDismiss}
+      // Tall content (small screen, large text) stops below the status bar and scrolls.
+      topInset={insets.top + spacing.sm}
       backgroundStyle={{ backgroundColor: colors.surface, borderRadius: radius.lg + 4 }}
       handleIndicatorStyle={{ backgroundColor: colors.border, width: 40 }}
       accessibilityLabel="AI mechanic"
     >
-      <BottomSheetView style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: insets.bottom + spacing.xl, gap: spacing.lg }}>
+      <BottomSheetScrollView
+        contentContainerStyle={{
+          paddingHorizontal: spacing.lg,
+          paddingTop: spacing.sm,
+          paddingBottom: insets.bottom + spacing.xl,
+          gap: spacing.lg,
+        }}
+      >
         {tip && (
           <>
             <Animated.View entering={FadeInDown.delay(STAGGER_MS).springify().dampingRatio(0.8)} style={{ gap: spacing.xs }}>
@@ -110,7 +147,7 @@ export function MechanicSheet({ ref }: { ref: Ref<MechanicSheetHandle> }) {
             </Animated.View>
           </>
         )}
-      </BottomSheetView>
+      </BottomSheetScrollView>
     </BottomSheetModal>
   );
 }

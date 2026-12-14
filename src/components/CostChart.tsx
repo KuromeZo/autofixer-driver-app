@@ -44,7 +44,7 @@ interface Props {
  * or the tapped month (tap it again to go back), so no labels sit inside the plot.
  */
 export function CostChart({ title, history, delay = 0 }: Props) {
-  const { colors, font, spacing } = useTheme();
+  const { colors, font, spacing, maxFontScale } = useTheme();
   const summary = summarizeCosts(history);
   const [selected, setSelected] = useState<string | null>(null);
   const selectedMonth = history.months.find((m) => m.month === selected);
@@ -102,8 +102,12 @@ export function CostChart({ title, history, delay = 0 }: Props) {
           </View>
 
           <View style={[styles.gutter, { top: averageY - 14 }]}>
-            <Text style={[font.caption, { color: colors.textMuted }]}>avg</Text>
-            <Text style={[font.caption, { color: colors.textMuted }]}>{formatNumber(summary.average)}</Text>
+            <Text style={[font.caption, { color: colors.textMuted }]} maxFontSizeMultiplier={maxFontScale.tight} numberOfLines={1}>
+              avg
+            </Text>
+            <Text style={[font.caption, { color: colors.textMuted }]} maxFontSizeMultiplier={maxFontScale.tight} numberOfLines={1}>
+              {formatNumber(summary.average)}
+            </Text>
           </View>
         </View>
 
@@ -112,6 +116,8 @@ export function CostChart({ title, history, delay = 0 }: Props) {
             <Text
               key={m.month}
               style={[font.caption, styles.month, { color: m.month === selected ? colors.text : colors.textMuted }]}
+              maxFontSizeMultiplier={maxFontScale.tight}
+              numberOfLines={1}
             >
               {monthLabel(m.month)}
             </Text>

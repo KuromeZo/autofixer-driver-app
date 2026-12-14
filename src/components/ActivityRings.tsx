@@ -73,7 +73,7 @@ interface Props {
 
 /** Concentric rings (outer = first category) with a legend. */
 export function ActivityRings({ rings, remaining }: Props) {
-  const { colors, font, spacing, radius } = useTheme();
+  const { colors, font, spacing, radius, maxFontScale } = useTheme();
 
   return (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.lg }]}>
@@ -97,8 +97,15 @@ export function ActivityRings({ rings, remaining }: Props) {
         <View style={styles.center}>
           {/* Keyed by the count so each change fades the new number in. */}
           <Animated.View key={remaining} entering={FadeIn.duration(250)} style={styles.centerContent}>
-            <Text style={[font.number, { color: colors.text }]}>{remaining}</Text>
-            <Text style={[font.caption, { color: colors.textMuted, marginTop: -2 }]}>to do</Text>
+            <Text style={[font.number, { color: colors.text }]} maxFontSizeMultiplier={maxFontScale.tight}>
+              {remaining}
+            </Text>
+            <Text
+              style={[font.caption, { color: colors.textMuted, marginTop: -2 }]}
+              maxFontSizeMultiplier={maxFontScale.tight}
+            >
+              to do
+            </Text>
           </Animated.View>
         </View>
       </View>
@@ -108,11 +115,23 @@ export function ActivityRings({ rings, remaining }: Props) {
           <View key={ring.category}>
             <View style={styles.legendTitle}>
               <View style={[styles.dot, { backgroundColor: colors.category[ring.category] }]} />
-              <Text style={[font.label, { color: colors.text }]}>{ring.label}</Text>
+              <Text
+                style={[font.label, styles.legendText, { color: colors.text }]}
+                maxFontSizeMultiplier={maxFontScale.tight}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {ring.label}
+              </Text>
             </View>
-            <Text style={[font.caption, { color: colors.textMuted, marginLeft: 16 }]}>
-              <Text style={{ color: colors.category[ring.category] }}>{Math.round(ring.progress * 100)}%</Text>
-              {`  ·  ${ring.okCount} of ${ring.total} OK`}
+            <Text
+              style={[font.caption, { color: colors.textMuted, marginLeft: 16 }]}
+              maxFontSizeMultiplier={maxFontScale.tight}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+            >
+              <Text style={{ color: colors.text }}>{Math.round(ring.progress * 100)}%</Text>
+              {` · ${ring.okCount} of ${ring.total} OK`}
             </Text>
           </View>
         ))}
@@ -126,7 +145,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     padding: 16,
-    gap: 20,
+    gap: 16,
     borderWidth: StyleSheet.hairlineWidth,
   },
   rings: { width: SIZE, height: SIZE },
@@ -137,4 +156,5 @@ const styles = StyleSheet.create({
   legend: { flex: 1 },
   legendTitle: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   dot: { width: 8, height: 8, borderRadius: 4 },
+  legendText: { flexShrink: 1 },
 });

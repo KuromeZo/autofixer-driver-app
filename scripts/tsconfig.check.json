@@ -1,0 +1,16 @@
+{
+  "//": "Compiles the pure logic and data (no React Native) for scripts/check-logic.test.js.",
+  "compilerOptions": {
+    "strict": true,
+    "target": "ES2022",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "types": [],
+    "rootDir": "../src",
+    "outDir": "../.check-build"
+  },
+  "include": ["../src/logic/**/*.ts", "../src/data/index.ts"]
+}

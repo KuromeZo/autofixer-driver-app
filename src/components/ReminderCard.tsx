@@ -20,7 +20,7 @@ interface Props {
  * The check circle uses the category colour, matching the ring it fills.
  */
 export function ReminderCard({ item, onDone, onSnooze }: Props) {
-  const { colors, font, spacing, radius } = useTheme();
+  const { colors, font, spacing, radius, maxFontScale } = useTheme();
   const [checked, setChecked] = useState(false);
   const statusColor = item.snoozed ? colors.textMuted : colors.status[item.status];
   const categoryColor = colors.category[item.category];
@@ -110,7 +110,9 @@ export function ReminderCard({ item, onDone, onSnooze }: Props) {
             },
           ]}
         >
-          <Text style={[font.caption, { color: colors.textMuted }]}>Later</Text>
+          <Text style={[font.caption, { color: colors.textMuted }]} maxFontSizeMultiplier={maxFontScale.tight}>
+            Later
+          </Text>
         </Pressable>
       )}
     </View>

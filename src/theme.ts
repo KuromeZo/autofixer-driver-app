@@ -38,6 +38,8 @@ const shared = {
   font: {
     title: { fontSize: 26, fontWeight: '700' },
     heading: { fontSize: 18, fontWeight: '700' },
+    subheading: { fontSize: 16, fontWeight: '600' },
+    number: { fontSize: 26, fontWeight: '700', fontVariant: ['tabular-nums'] },
     body: { fontSize: 15, fontWeight: '400' },
     label: { fontSize: 13, fontWeight: '600' },
     caption: { fontSize: 12, fontWeight: '500' },
@@ -50,6 +52,12 @@ const themes: Record<'light' | 'dark', Theme> = {
   light: { ...shared, dark: false, colors: light },
   dark: { ...shared, dark: true, colors: dark },
 };
+
+/** "#RRGGBB" + opacity 0–1 -> "#RRGGBBAA" */
+export function withAlpha(hex: string, alpha: number): string {
+  const channel = Math.round(Math.min(Math.max(alpha, 0), 1) * 255);
+  return hex + channel.toString(16).padStart(2, '0');
+}
 
 /** Theme that follows the system light/dark setting. */
 export function useTheme(): Theme {
